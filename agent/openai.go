@@ -59,10 +59,15 @@ func parseOpenAICompatibleLine(line *string) engineResponse {
 	// Parse usage metrics if present in the chunk
 	usageJSON := gjson.Get(trimmed, "usage")
 	if usageJSON.Exists() {
-		result.usage = &data.Usage{
-			PromptTokens:     int(usageJSON.Get("prompt_tokens").Int()),
-			CompletionTokens: int(usageJSON.Get("completion_tokens").Int()),
-			TotalTokens:      int(usageJSON.Get("total_tokens").Int()),
+		total := int(usageJSON.Get("total_tokens").Int())
+		// A zero total means the server reported an invalid/empty usage block
+		// (e.g. loom-serve during tool calls) — don't surface it as a real stat.
+		if total > 0 {
+			result.usage = &data.Usage{
+				PromptTokens:     int(usageJSON.Get("prompt_tokens").Int()),
+				CompletionTokens: int(usageJSON.Get("completion_tokens").Int()),
+				TotalTokens:      total,
+			}
 		}
 	}
 

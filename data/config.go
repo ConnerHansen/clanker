@@ -30,7 +30,7 @@ type ModelConfig struct {
 	Command   string             `json:"command"`    // binary to invoke
 	Params    []string           `json:"params"`     // arguments to pass
 	URL       string             `json:"url"`        // Base URL for persistent/remote models
-	PortFlag  string             `json:"port_flag"`  // Flag to set the port (e.g. "--port")
+	PortFlag  string             `json:"port_flag"`  // Flag/arg template to set the port ("--port" or "--listen=127.0.0.1:${PORT}")
 	PortRange string             `json:"port_range"` // Range for random port (e.g. "8000-9000")
 	Headers   map[string]string  `json:"headers"`    // Headers with ${VAR} templates
 	Container *ContainerSettings `json:"container,omitempty"`

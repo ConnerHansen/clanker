@@ -155,20 +155,6 @@ func (llama *LlamaCpp) ListModels() ([]data.ModelConfig, error) {
 	return cfg.GetModelsByExecutor("llama.cpp"), nil
 }
 
-// GetPort extracts the port from model config params
-func (llama *LlamaCpp) GetPort() int {
-	if llama.ModelConfig == nil {
-		return 8080
-	}
-	for i, p := range llama.ModelConfig.Params {
-		if p == "--port" && i+1 < len(llama.ModelConfig.Params) {
-			var port int
-			fmt.Sscanf(llama.ModelConfig.Params[i+1], "%d", &port)
-			return port
-		}
-	}
-	return 8080
-}
 
 // Stream drives the OpenAI-compatible turn loop against an already-provisioned
 // llama-server. Executor provisioning happens in RunAgent (via

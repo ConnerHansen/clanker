@@ -179,7 +179,12 @@ func launchManagedExecutor(ctx context.Context, modelID string, slot, owner stri
 		if modelCfg.Container != nil {
 			actualPort = "8081"
 		}
-		params = append(params, modelCfg.PortFlag, actualPort)
+		if strings.Contains(modelCfg.PortFlag, "${PORT}") {
+			// Single-arg template like "--listen=127.0.0.1:${PORT}" (e.g. loom-serve).
+			params = append(params, strings.ReplaceAll(modelCfg.PortFlag, "${PORT}", actualPort))
+		} else {
+			params = append(params, modelCfg.PortFlag, actualPort)
+		}
 	}
 
 	var cmd *exec.Cmd

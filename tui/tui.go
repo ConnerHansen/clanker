@@ -233,6 +233,11 @@ func NewModel(version string) Model {
 	ti.SetStyles(styles)
 	ti.SetVirtualCursor(false)
 	ti.Focus()
+	// ctrl+left/right jump word-wise (in addition to alt+left/right), and
+	// ctrl+backspace deletes the word backward (in addition to alt+backspace).
+	ti.KeyMap.WordBackward.SetKeys("alt+left", "alt+b", "ctrl+left")
+	ti.KeyMap.WordForward.SetKeys("alt+right", "alt+f", "ctrl+right")
+	ti.KeyMap.DeleteWordBackward.SetKeys("alt+backspace", "ctrl+w", "ctrl+backspace")
 
 	autocompleteItems := buildAutocompleteItems(agent.GetAppConfig())
 
