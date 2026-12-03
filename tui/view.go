@@ -202,6 +202,9 @@ func (m Model) renderStatus() string {
 	if m.state.lastUsage != nil {
 		tokens := m.state.lastUsage.TotalTokens
 		usageString = fmt.Sprintf("%d tokens", tokens)
+		if m.state.lastUsage.TokensPerSecond > 0 {
+			usageString += fmt.Sprintf(" [%.0f tps]", m.state.lastUsage.TokensPerSecond)
+		}
 	}
 
 	// Context window active for the current session (resolves to the default

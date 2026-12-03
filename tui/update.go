@@ -230,6 +230,12 @@ func permissionViewportTitle(req *data.PermissionRequest) string {
 }
 
 func (m Model) handleUsageMessage(usage data.Usage) {
+	// A capped (absurd) tps is zeroed by the producer; keep the last valid
+	// tps on the display while still refreshing the token total.
+	tpstemplate := m.state.lastUsage
+	if usage.TokensPerSecond <= 0 && tpstemplate != nil {
+		usage.TokensPerSecond = tpstemplate.TokensPerSecond
+	}
 	m.state.lastUsage = &usage
 }
 

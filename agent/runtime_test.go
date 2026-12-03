@@ -166,3 +166,33 @@ type fakeRuntimeNoFilter struct{}
 func (fakeRuntimeNoFilter) RunID() string        { return "main" }
 func (fakeRuntimeNoFilter) OwnerModel() string   { return "" }
 func (fakeRuntimeNoFilter) RegisterPlan(string)  {}
+
+func TestSetSessionRestoresToolCalls(t *testing.T) {
+	toolEnv := `{"id":"call-1","name":"system-read","success":true,"params":{"path":"x"},"result":"file body"}`
+	msgs := []data.Message{
+		{Source: "user", Contents: "hi"},
+		{Source: "assistant", Contents: "", ToolCalls: []data.ToolCall{{ID: "call-1", Type: "function", Function: data.ToolCallFunction{Name: "system-read", Arguments: `{"path":"x"}`}}}},
+		{Source: "tool", Contents: toolEnv},
+	}
+
+	rt := NewAgentRuntime()
+	rt.SetSession(&data.Session{ID: 9}, msgs)
+
+	if len(rt.Messages) != 3 {
+		t.Fatalf("expected 3 messages, got %d: %+v", len(rt.Messages), rt.Messages)
+	}
+
+	assistant := rt.Messages[1]
+	calls, ok := assistant["tool_calls"].([]data.ToolCall)
+	if !ok || len(calls) != 1 || calls[0].ID != "call-1" {
+		t.Fatalf("assistant tool_calls not restored: %+v", assistant)
+	}
+
+	tool := rt.Messages[2]
+	if tool["tool_call_id"] != "call-1" {
+		t.Fatalf("tool_call_id not restored: %+v", tool)
+	}
+	if tool["content"] != "file body" {
+		t.Fatalf("tool content must be unwrapped result, got %q", tool["content"])
+	}
+}

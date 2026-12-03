@@ -105,9 +105,10 @@ type AskUserRequest struct {
 // Usage represents token usage metrics returned by OpenAI-compatible APIs at
 // the end of a stream.
 type Usage struct {
-	PromptTokens     int `json:"prompt_tokens"`
-	CompletionTokens int `json:"completion_tokens"`
-	TotalTokens      int `json:"total_tokens"`
+	PromptTokens     int     `json:"prompt_tokens"`
+	CompletionTokens int     `json:"completion_tokens"`
+	TotalTokens      int     `json:"total_tokens"`
+	TokensPerSecond  float64 `json:"tokens_per_second,omitempty"`
 }
 
 // StateMsg is emitted on the response channel to explicitly signal an agent run

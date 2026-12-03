@@ -16,6 +16,10 @@ import (
 	"time"
 )
 
+// maxReportedTPS silences an absurd tps reading (elapsed too short to be
+// meaningful); consumers then keep showing their previous valid reading.
+const maxReportedTPS = 500.0
+
 // runTurnLoop orchestrates tool execution and recursive turns until the model
 // produces a final response. The first payload comes from the caller (RunAgent);
 // each subsequent one is rebuilt from rt's history. All state lives on rt, so
@@ -309,6 +313,7 @@ func readStream(resp *http.Response, channel chan any, engine AgentEngine) (stri
 	// finalUsage is the LAST usage report of the stream (endpoints send one per turn
 	// with include_usage); it's what callers judge context pressure against.
 	var finalUsage *data.Usage
+	var firstTokenAt time.Time
 
 	for scanner.Scan() {
 		line := scanner.Text()
@@ -317,7 +322,20 @@ func readStream(resp *http.Response, channel chan any, engine AgentEngine) (stri
 			continue
 		}
 
+		if firstTokenAt.IsZero() && (result.thinking != "" || result.response != "" || result.toolCallChunk != nil) {
+			firstTokenAt = time.Now()
+		}
+
 		if result.usage != nil {
+			if !firstTokenAt.IsZero() {
+				elapsed := time.Since(firstTokenAt).Seconds()
+				if elapsed > 0 && result.usage.CompletionTokens > 0 {
+					result.usage.TokensPerSecond = float64(result.usage.CompletionTokens) / elapsed
+					if result.usage.TokensPerSecond > maxReportedTPS {
+						result.usage.TokensPerSecond = 0
+					}
+				}
+			}
 			channel <- *result.usage
 			finalUsage = result.usage
 		}

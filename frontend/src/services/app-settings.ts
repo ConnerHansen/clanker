@@ -20,6 +20,14 @@ export enum RunState {
   WAITING = 'waiting'
 }
 
+// UsageEvent mirrors data.Usage — emitted on "agent-usage".
+export interface UsageEvent {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  tokens_per_second?: number;
+}
+
 // StateEvent mirrors data.StateMsg. agent_id is empty for the main (interactive)
 // agent; subagent runs stamp theirs.
 export interface StateEvent {
@@ -149,6 +157,7 @@ const subagentEvent = new Subject<SubagentEvent>();
 // driven from these; main-agent states never land here.
 const subagentState = new Subject<StateEvent>();
 const statusMessage = new BehaviorSubject<RunState>(RunState.IDLE);
+const usageMessage = new BehaviorSubject<UsageEvent>({ prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 });
 const sessionMessage = new Subject<{ session: data.Session, messages: data.Message[] }>();
 const viewRequested = new Subject<HTMLElement | undefined>();
 const promptRequested = new Subject<string>();
@@ -166,6 +175,10 @@ EventsOn('agent-state', (data: StateEvent) => {
     // global one.
     subagentState.next(data);
   }
+});
+
+EventsOn('agent-usage', (data: UsageEvent) => {
+  usageMessage.next(data);
 });
 
 EventsOn('agent-response', (data: AgentOutput) => {
@@ -241,6 +254,7 @@ export type ApplicationSettings = {
     onAskRequest: Observable<AskUserRequest>,
     onSubagentEvent: Observable<SubagentEvent>,
     onSubagentState: Observable<StateEvent>,
+    onUsage: Observable<UsageEvent>,
   }
 }
 
@@ -263,5 +277,6 @@ export const AppSettings = {
     onAskRequest: askRequestMessage.asObservable(),
     onSubagentEvent: subagentEvent.asObservable(),
     onSubagentState: subagentState.asObservable(),
+    onUsage: usageMessage.asObservable(),
   }
 } as ApplicationSettings;

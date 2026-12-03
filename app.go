@@ -158,6 +158,8 @@ func (a *App) startup(ctx context.Context) {
 			// off these instead of inferring state from response events.
 			case data.StateMsg:
 				runtime.EventsEmit(ctx, "agent-state", v)
+			case data.Usage:
+				runtime.EventsEmit(ctx, "agent-usage", v)
 
 			default:
 				runtime.EventsEmit(ctx, "agent-response", map[string]any{

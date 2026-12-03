@@ -498,6 +498,29 @@ func storedToolRow(id, name string, success bool, paramsJSON, result string) str
 	return string(b)
 }
 
+// parseStoredToolRowContents recovers the tool-call id and unwrapped result
+// from a persisted tool row. Rows that don't match the envelope fall back to
+// the in-memory behavior (empty id, raw contents).
+func parseStoredToolRowContents(contents string) (id, result string) {
+	var env map[string]any
+	if err := json.Unmarshal([]byte(contents), &env); err == nil {
+		if idVal, ok := env["id"].(string); ok {
+			id = idVal
+		}
+		if resultVal, ok := env["result"]; ok {
+			switch v := resultVal.(type) {
+			case string:
+				result = v
+			default:
+				b, _ := json.Marshal(v)
+				result = string(b)
+			}
+			return id, result
+		}
+	}
+	return "", contents
+}
+
 // SetSession adopts a session and its history; nil session with no messages resets to fresh state, otherwise the loaded history replaces the in-memory transcript.
 func (rt *AgentRuntime) SetSession(session *data.Session, sessionMessages []data.Message) {
 	rt.Session = session
@@ -526,13 +549,19 @@ func (rt *AgentRuntime) SetSession(session *data.Session, sessionMessages []data
 		switch msg.Source {
 		case "user":
 			output["role"] = "user"
+			output["content"] = msg.Contents
 		case "tool":
 			output["role"] = "tool"
+			id, result := parseStoredToolRowContents(msg.Contents)
+			output["tool_call_id"] = id
+			output["content"] = result
 		default:
 			output["role"] = "assistant"
+			output["content"] = msg.Contents
+			if len(msg.ToolCalls) > 0 {
+				output["tool_calls"] = msg.ToolCalls
+			}
 		}
-
-		output["content"] = msg.Contents
 		messages = append(messages, output)
 	}
 	rt.Messages = messages

@@ -1,6 +1,6 @@
 import { ListAvailableModels, GetDefaultModel, IsSummarizing, PendingInputCount, GetGitBranch, GetCurrentDirectory, GetReasoningOptions, GetReasoningLevel, SetReasoningEffort } from "@wails/main/App";
 import { data } from "@wails/models";
-import { AppSettings, setContext, RunState, SubagentEvent } from "@services/app-settings";
+import { AppSettings, setContext, RunState, SubagentEvent, UsageEvent } from "@services/app-settings";
 import { Component } from "@components/component";
 import { StatusPill } from "./status-pill/status-pill";
 import { StatusSelect } from "./status-select/status-select";
@@ -233,6 +233,31 @@ export class Statusbar implements Component {
         branchPill.textContent = branch;
         branchPill.style.display = '';
       }
+    });
+
+    // Usage/tps pill driven by the same "agent-usage" events as the TUI.
+    const usagePill = document.createElement('div');
+    usagePill.className = 'status-pill';
+    usagePill.style.display = 'none';
+    mainRow.appendChild(usagePill);
+
+    let lastTps = 0;
+    AppSettings.observables.onUsage.subscribe((u: UsageEvent) => {
+      if (!u || u.total_tokens <= 0) {
+        usagePill.style.display = 'none';
+        return;
+      }
+      // A capped (absurd) tps is zeroed by the producer; keep the last valid
+      // tps on the display while still refreshing the token total.
+      if (u.tokens_per_second && u.tokens_per_second > 0) {
+        lastTps = u.tokens_per_second;
+      }
+      let text = `${u.total_tokens} tokens`;
+      if (lastTps > 0) {
+        text += ` [${Math.round(lastTps)} tps]`;
+      }
+      usagePill.textContent = text;
+      usagePill.style.display = '';
     });
 
     // Session timer: elapsed time since the statusbar started, formatted
