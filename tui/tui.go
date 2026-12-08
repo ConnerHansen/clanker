@@ -213,6 +213,7 @@ type Model struct {
 	subagentFeeds     []*subagentFeed
 	subagentGridCells []subCellLayout
 	subagentGridMore  int
+	workflowFeeds     []*workflowFeed
 }
 
 func NewModel(version string) Model {
@@ -260,11 +261,15 @@ func NewModel(version string) Model {
 	// must comfortably exceed the number of chunks a typical project produces.
 	responseChan := make(chan any, 256)
 
-	// Skill loading happens at config load — before this channel exists — so its
-	// diagnostics (malformed files, collisions) are recorded on the config and
-	// flushed here as console lines: they render immediately at start-up.
+	// Skill and workflow loading happen at config load — before this channel
+	// exists — so their diagnostics (malformed files, collisions, reserved
+	// names) are recorded on the config and flushed here as console lines:
+	// they render immediately at start-up.
 	if cfg := agent.GetAppConfig(); cfg != nil {
 		for _, line := range cfg.SkillDiagnostics {
+			responseChan <- data.Response{Type: "console", Message: line}
+		}
+		for _, line := range cfg.WorkflowDiagnostics {
 			responseChan <- data.Response{Type: "console", Message: line}
 		}
 	}

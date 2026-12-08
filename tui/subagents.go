@@ -441,7 +441,7 @@ func subagentBarStyle(f *subagentFeed) lipgloss.Style {
 
 // subagentSeparator joins entries in the subagent status bar (no spaces);
 // distinct from the dot separator shared with the main status line.
-const subagentSeparator = "|"
+const subagentSeparator = " "
 
 // renderSubagentBar builds the subagent status line (top border + one content
 // row) for the main view. Entries are right-to-left truncated into "+N more"

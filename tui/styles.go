@@ -121,4 +121,18 @@ var (
 			MarginBottom(1).
 			Border(lipgloss.NormalBorder(), false, false, true, false).
 			BorderForeground(colorHeaderBorderForeground)
+
+	// Workflow statusbar entries: done=dark green, failed/cancelled=red,
+	// running=green, pending=gray; per-state chips: gate=blue, model=purple,
+	// running=green, done=dark green, failed=red, pending=gray.
+	styleWfDone          = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#2d5a2d"))
+	styleWfFailed        = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#6b1f1f"))
+	styleWfRunning       = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#005f00"))
+	styleWfPending       = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#4a4a4a"))
+	styleWfStateFailed   = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#6b1f1f"))
+	styleWfStateDone     = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#2d5a2d"))
+	styleWfStatePending  = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#4a4a4a"))
+	styleWfStateRunning  = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#005f00"))
+	styleWfStateGate     = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#005f9a"))
+	styleWfStateModel    = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#3d2b6b"))
 )

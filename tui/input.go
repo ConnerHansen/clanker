@@ -221,7 +221,9 @@ func (m Model) processAutocomplete(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if argPart != "" {
 				return m.handleCommand(item.name + " " + argPart)
 			}
-			return m.handleCommand(item.name)
+			// Named entries (e.g. "/workflow foo") carry the full command name in
+			// data ("/workflow foo") so args survive into the handler.
+			return m.handleCommand(item.data.(string))
 		}
 		// Fall through to normal submit if no navigation occurred
 		return m.processInput(msg)

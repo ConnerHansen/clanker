@@ -47,6 +47,7 @@ func staticCommandItems() []CommandDefinition {
 		{Key: "/context"}, {Key: "/reasoning"}, {Key: "/model"}, {Key: "/session"},
 		{Key: "/rerun"}, {Key: "/config"}, {Key: "/stealth"}, {Key: "/subagents"},
 		{Key: "/log"}, {Key: "/discover"}, {Key: "/compact"}, {Key: "/reload-skills"},
+		{Key: "/workflow"},
 		{Key: "/exit"},
 	}
 }
@@ -58,8 +59,9 @@ func buildAutocompleteItems(cfg *data.AppConfig) []list.Item {
 }
 
 // buildAutocompleteItemsForConfig builds the autocomplete item list for cfg
-// from staticCommandItems + skill names — never consulting commandRegistry
-// directly (the registry contains handlers that call this function).
+// from staticCommandItems + skill names + workflow names — never consulting
+// commandRegistry directly (the registry contains handlers that call this
+// function).
 func buildAutocompleteItemsForConfig(cfg *data.AppConfig) []list.Item {
 	items := make([]list.Item, 0)
 	for _, item := range staticCommandItems() {
@@ -68,6 +70,11 @@ func buildAutocompleteItemsForConfig(cfg *data.AppConfig) []list.Item {
 	if cfg != nil {
 		for _, s := range cfg.Skills {
 			items = append(items, modelItem{name: "/" + s.Name, data: s.Name})
+		}
+		for _, wf := range cfg.Workflows {
+			if wf.Usable() {
+				items = append(items, modelItem{name: "/workflow " + wf.Name, data: "/workflow " + wf.Name})
+			}
 		}
 	}
 	sort.Slice(items, func(i, j int) bool {
@@ -103,6 +110,8 @@ func filterCommandItems(val string, items []list.Item) []list.Item {
 func (m *Model) handleCommand(cmd string) (tea.Model, tea.Cmd) {
 	cmd = strings.TrimSpace(cmd)
 
+	name, args := splitSkillCommand(cmd)
+
 	for _, def := range commandRegistry {
 		match := false
 		if def.IsRegex {
@@ -111,19 +120,20 @@ func (m *Model) handleCommand(cmd string) (tea.Model, tea.Cmd) {
 				match = true
 			}
 		} else {
-			if cmd == def.Pattern {
+			// A plain command matches exactly or with additional args
+			// ("/workflow foo" → /workflow with args "foo").
+			if cmd == def.Pattern || strings.HasPrefix(cmd, def.Pattern+" ") {
 				match = true
 			}
 		}
 
 		if match {
-			return def.Handler(m)
+			return def.Handler(m, args)
 		}
 	}
 
 	// Dynamic skill commands: /<skill-name> [args...] where the name is a loaded
 	// skill's frontmatter name. Args are everything after the first space.
-	name, args := splitSkillCommand(cmd)
 	if name != "" {
 		return m.runSkillCommand(name, args)
 	}
@@ -452,6 +462,8 @@ func (m *Model) runReloadSkillsCommand() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	wfRes := agent.ReloadWorkflows()
+
 	cfg := agent.GetAppConfig()
 	m.autocompleteItems = buildAutocompleteItemsForConfig(cfg)
 
@@ -467,8 +479,25 @@ func (m *Model) runReloadSkillsCommand() (tea.Model, tea.Cmd) {
 	}
 	m.ResponseChan <- data.Response{Type: "console", Message: msg}
 
+	if wfRes != nil {
+		wfMsg := fmt.Sprintf("/reload-skills: %d workflows loaded", wfRes.Total)
+		if len(wfRes.Added) > 0 {
+			wfMsg += fmt.Sprintf(" (+%s)", strings.Join(wfRes.Added, ", "))
+		}
+		if len(wfRes.Removed) > 0 {
+			wfMsg += fmt.Sprintf(" (-%s)", strings.Join(wfRes.Removed, ", "))
+		}
+		if len(wfRes.Updated) > 0 {
+			wfMsg += fmt.Sprintf(" (~%s)", strings.Join(wfRes.Updated, ", "))
+		}
+		m.ResponseChan <- data.Response{Type: "console", Message: wfMsg}
+	}
+
 	if cfg != nil {
 		for _, line := range cfg.SkillDiagnostics {
+			m.ResponseChan <- data.Response{Type: "console", Message: line}
+		}
+		for _, line := range cfg.WorkflowDiagnostics {
 			m.ResponseChan <- data.Response{Type: "console", Message: line}
 		}
 	}

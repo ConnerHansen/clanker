@@ -31,6 +31,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case data.Usage:
 		return m.handleAgentMessage(msg)
 
+	case workflowEventMsg:
+		m.handleWorkflowEvent(msg.ev)
+		return m, listenForResponse(m.ResponseChan)
+
 	case HeaderMsg:
 		header := styleSystemHeaderText.Render("Clanker")
 		author := styleSystemHeaderVersionText.Render("  ├ authored by Conner Hansen (connerhansen@gmail.com)")
@@ -249,6 +253,9 @@ func (m Model) handleTick() (tea.Model, tea.Cmd) {
 	// Drop finished subagent feeds past their linger window; this also
 	// auto-closes the live grid when nothing remains active.
 	m.pruneSubagentFeeds()
+
+	// Same linger sweep for workflow feeds.
+	m.pruneWorkflowFeeds()
 
 	// Tick cadence follows what is actually on screen: an open overlay or a
 	// back-scrolled surface gets the reduced rate; live tails run at full rate.

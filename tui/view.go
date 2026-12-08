@@ -90,9 +90,19 @@ func (m Model) View() tea.View {
 		subagentBarHeight = lipgloss.Height(subagentBar)
 	}
 
+	// Workflow status line: same render pattern; stacked below the subagent bar.
+	workflowBar := ""
+	if !m.subagentView {
+		workflowBar = m.renderWorkflowBar()
+	}
+	workflowBarHeight := 0
+	if workflowBar != "" {
+		workflowBarHeight = lipgloss.Height(workflowBar)
+	}
+
 	verticalMargin := 1
 	rows := make([]string, 0)
-	calculatedHeight := max(m.components.height-verticalMargin-panelHeight-toolPanelHeight-subagentBarHeight, 0)
+	calculatedHeight := max(m.components.height-verticalMargin-panelHeight-toolPanelHeight-subagentBarHeight-workflowBarHeight, 0)
 	// The grid, the log view, and the main/alt viewports each own the viewport
 	// region exclusively; any overlay (select, permission, ask) suppresses the
 	// grid and log in favor of the activeViewport.
@@ -118,6 +128,10 @@ func (m Model) View() tea.View {
 		rows = append(rows, subagentBar)
 	}
 
+	if workflowBar != "" {
+		rows = append(rows, workflowBar)
+	}
+
 	rows = append(rows, bottomPanel, m.renderStatus())
 
 	f := lipgloss.JoinVertical(lipgloss.Top, rows...)
@@ -127,31 +141,31 @@ func (m Model) View() tea.View {
 	// permission overlays hide the cursor entirely.
 	var cursor *tea.Cursor
 	switch m.listMode {
-	case listModeAsk:
-		if f := &m.askState.fields[m.askState.active]; f.editing && m.components.askTextInputReady {
-			if c := m.components.askTextInput.Cursor(); c != nil {
-				// Content starts 2 rows below the panel top (top border row +
-				// top padding); the input sits at content line inputContentLine.
-				// The X offset is data-driven (inputColOffset): box left padding
-				// (2) plus whatever prefix precedes the field — a 2-col indent for
-				// bare free-response, or the arrow prefix for the inline row.
-				c.Y += calculatedHeight + toolPanelHeight + subagentBarHeight + 2 + m.askState.inputContentLine
-				c.X += m.askState.inputColOffset
-				cursor = c
+			case listModeAsk:
+				if f := &m.askState.fields[m.askState.active]; f.editing && m.components.askTextInputReady {
+					if c := m.components.askTextInput.Cursor(); c != nil {
+						// Content starts 2 rows below the panel top (top border row +
+						// top padding); the input sits at content line inputContentLine.
+						// The X offset is data-driven (inputColOffset): box left padding
+						// (2) plus whatever prefix precedes the field — a 2-col indent for
+						// bare free-response, or the arrow prefix for the inline row.
+						c.Y += calculatedHeight + toolPanelHeight + subagentBarHeight + workflowBarHeight + 2 + m.askState.inputContentLine
+						c.X += m.askState.inputColOffset
+						cursor = c
+					}
+				}
+			case listModeSelect, listModePermission:
+				// Overlays: no cursor (matches the old hide-by-nil behavior).
+			default:
+				if c := m.components.input.Cursor(); c != nil {
+					c.Y += calculatedHeight + 1 + toolPanelHeight + subagentBarHeight + workflowBarHeight
+					if m.listMode == listModeAutocomplete {
+						c.Y += m.components.inputList.Height()
+					}
+					c.X += borderNormal.GetPaddingLeft()
+					cursor = c
+				}
 			}
-		}
-	case listModeSelect, listModePermission:
-		// Overlays: no cursor (matches the old hide-by-nil behavior).
-	default:
-		if c := m.components.input.Cursor(); c != nil {
-			c.Y += calculatedHeight + 1 + toolPanelHeight + subagentBarHeight
-			if m.listMode == listModeAutocomplete {
-				c.Y += m.components.inputList.Height()
-			}
-			c.X += borderNormal.GetPaddingLeft()
-			cursor = c
-		}
-	}
 
 	showCursor := cursor != nil
 
