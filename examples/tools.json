@@ -1,0 +1,520 @@
+[
+    {
+        "type": "function",
+        "function": {
+            "name": "system-ask",
+            "description": "Used for asking the user questions about the current session. Present one or more questions as a single form and block until the user answers or cancels.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "questions": {
+                        "type": "array",
+                        "description": "A list of questions to present to the user. These can be displayed as a single form.",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "id",
+                                "type",
+                                "prompt"
+                            ],
+                            "properties": {
+                                "id": {
+                                    "type": "string",
+                                    "description": "A unique identifier for this question. Used to map the response back to the question."
+                                },
+                                "type": {
+                                    "type": "string",
+                                    "enum": [
+                                        "confirm",
+                                        "select",
+                                        "multi-select",
+                                        "free-response"
+                                    ],
+                                    "description": "The input method required for the answer."
+                                },
+                                "prompt": {
+                                    "type": "string",
+                                    "description": "The primary question text displayed to the user."
+                                },
+                                "context": {
+                                    "type": "string",
+                                    "description": "Optional additional context or explanation to help the user answer the prompt."
+                                },
+                                "placeholder": {
+                                    "type": "string",
+                                    "description": "Placeholder text for free-text input fields."
+                                },
+                                "options": {
+                                    "type": "array",
+                                    "description": "Required for 'confirm', 'select', and 'multi-select'. Ignored for 'free-response'.",
+                                    "items": {
+                                        "type": "object",
+                                        "required": [
+                                            "label",
+                                            "value"
+                                        ],
+                                        "properties": {
+                                            "label": {
+                                                "type": "string",
+                                                "description": "The text shown to the user."
+                                            },
+                                            "value": {
+                                                "type": "string",
+                                                "description": "The value returned to the LLM."
+                                            },
+                                            "style": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "primary",
+                                                    "secondary",
+                                                    "default"
+                                                ],
+                                                "description": "Visual weight of the button (primarily for 'confirm' type)."
+                                            }
+                                        }
+                                    }
+                                },
+                                "allow_free_form": {
+                                    "type": "boolean",
+                                    "description": "Adds a text field alongside the options for 'select' and 'multi-select' types. DEFAULTS TO TRUE when omitted - free-form entry is always offered unless you explicitly set this to false (use that only when no custom answer should be possible, e.g. choosing between mutually exclusive fixed options)."
+                                }
+                            }
+                        }
+                    }
+                },
+                "required": [
+                    "questions"
+                ]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "system-read",
+            "description": "Reads the contents of a file at the specified path. Every returned line is prefixed with its absolute 1-based line number in the form '     N:' (right-justified, blank lines included), and the result carries start_line/end_line so you can page further from end_line + 1. The result also reports file_bytes (whole-file size), a content_hash over the returned bytes (compare two reads to see if the content is unchanged), and a truncated flag when the byte budget cut the read short. Use maxBytes to bound how much content comes back; large files should be paged or summarized rather than read whole.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "The absolute or relative path to the target file."
+                    },
+                    "line": {
+                        "type": "integer",
+                        "description": "The 1-based starting line number to read from."
+                    },
+                    "readLines": {
+                        "type": "integer",
+                        "description": "The number of lines to read starting from `line`. If omitted, reads the entire file."
+                    },
+                    "maxBytes": {
+                        "type": "integer",
+                        "description": "Maximum number of bytes of content to return. Stops at the last whole line that fits and sets truncated=true when cut short. Defaults to 65536 (64 KiB) if omitted."
+                    }
+                },
+                "required": [
+                    "path"
+                ],
+                "additionalProperties": false
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "system-find",
+            "description": "Searches the codebase for files containing text matching the provided regular expression. Returns a list of matches with file paths and line numbers.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "regex": {
+                        "type": "string",
+                        "description": "The regular expression pattern to search for in file contents."
+                    },
+                    "path": {
+                        "type": "string",
+                        "description": "Optional directory or file path to limit the search scope. Defaults to the entire workspace if omitted."
+                    }
+                },
+                "required": [
+                    "regex"
+                ],
+                "additionalProperties": false
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "system-list",
+            "description": "Lists files and directories within a specified path. Each file entry reports its byte size (size) and line count (lines), so you can identify large files before reading them. Supports recursive traversal with optional depth limits to prevent overwhelming responses, and an optional showHidden flag to include dotfiles.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "The directory path to list. If omitted or empty, defaults to the current working directory."
+                    },
+                    "recursive": {
+                        "type": "boolean",
+                        "description": "Whether to traverse subdirectories recursively. Defaults to false."
+                    },
+                    "maxDepth": {
+                        "type": "integer",
+                        "description": "Maximum directory depth to traverse when recursive=true. 0 means unlimited. Defaults to 0."
+                    },
+                    "showHidden": {
+                        "type": "boolean",
+                        "description": "Include hidden files and directories (names beginning with a dot). Defaults to false."
+                    }
+                },
+                "required": [
+                    "path"
+                ],
+                "additionalProperties": false
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "system-search_by_name",
+            "description": "Finds files in the codebase by name or extension using glob patterns. Useful for locating config files, test files, or specific modules.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "pattern": {
+                        "type": "string",
+                        "description": "Glob pattern to match filenames (e.g., '*.go', 'config.*', '*test*', 'Makefile')."
+                    },
+                    "path": {
+                        "type": "string",
+                        "description": "Root directory to search from. Defaults to workspace root if omitted."
+                    },
+                    "maxResults": {
+                        "type": "integer",
+                        "description": "Maximum number of matching files to return. Defaults to 50 to prevent oversized responses."
+                    }
+                },
+                "required": [
+                    "pattern"
+                ],
+                "additionalProperties": false
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "system-write",
+            "description": "Creates or completely overwrites a file with the provided content. Use for new files or when replacing entire file contents.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "The absolute or relative path to the target file."
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "The full file contents to write, verbatim — exactly these bytes land on disk, no escaping is applied. Count each backslash/tab in repeated-character runs against the intended source one by one (e.g. an Elixir default argument uses a single literal backslash character)."
+                    }
+                },
+                "required": [
+                    "path",
+                    "content"
+                ],
+                "additionalProperties": false
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "system-delete",
+            "description": "Deletes a file from disk. Only single files are supported (directories are rejected). The user is asked to approve the deletion via a red (danger-level) permission prompt that previews the full removal; nothing is deleted until approved.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "The absolute or relative path to the file to delete."
+                    }
+                },
+                "required": [
+                    "path"
+                ],
+                "additionalProperties": false
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "system-modify",
+            "description": "Applies content-anchored edits to existing files. Each change has a 'type'. type=\"replace\": a simple find-and-replace — 'old' (the exact block) must match exactly once and is swapped for 'new'. type=\"anchor\": grab everything from the 'start' block to the 'end' block INCLUSIVE and replace it with 'new'; kept boundary lines must be echoed verbatim in 'new'. start/end are raw multi-line blocks copied from a read (one line or many), each matching exactly once; null/empty start = begin at line 1, null/empty end = run to end of file, both empty replaces the whole file; an empty 'new' deletes the region. No line numbers involved — regions are located by content against the file's current state, so earlier changes in one request never invalidate later ones. Matching is strict per-line first, then whitespace-insensitive (tabs/spaces/indentation drift tolerated) with a note in the result; case always matters. A block matching multiple times fails with candidate line ranges — extend it with more context. Changes in one file must not overlap. New files require system-write. Set nonAtomic to true for per-change partial application: successful changes land even if others fail, and the result reports which succeeded and which did not.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "changes": {
+                        "type": "array",
+                        "description": "A list of content-anchored changes to apply across one or more existing files.",
+                        "items": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "required": [
+                                        "file",
+                                        "type",
+                                        "old",
+                                        "new"
+                                    ],
+                                    "properties": {
+                                        "file": {
+                                            "type": "string",
+                                            "description": "Path to the file to modify."
+                                        },
+                                        "type": {
+                                            "const": "replace",
+                                            "description": "Selects the find-and-replace shape: 'old' is located exactly once and swapped for 'new'."
+                                        },
+                                        "old": {
+                                            "type": "string",
+                                            "description": "The exact block to find (raw lines, no line numbers). Must match exactly one contiguous span; extend it with more surrounding context if ambiguous. A trailing newline or edge blank lines are ignored. Copy byte-exact from a fresh system-read of the target region: runs of repeated characters (backslashes, tabs, equals signs) must carry their EXACT on-disk count — do not reconstruct them from memory; a 'not found' failure that points at a near-miss line shows the actual file text to copy."
+                                        },
+                                        "new": {
+                                            "type": "string",
+                                            "description": "Replacement content for the located block; an empty string deletes it. One trailing newline is absorbed."
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                {
+                                    "type": "object",
+                                    "required": [
+                                        "file",
+                                        "type",
+                                        "start",
+                                        "end",
+                                        "new"
+                                    ],
+                                    "properties": {
+                                        "file": {
+                                            "type": "string",
+                                            "description": "Path to the file to modify."
+                                        },
+                                        "type": {
+                                            "const": "anchor",
+                                            "description": "Selects the anchor shape: grab everything from 'start' to 'end' inclusive and replace it with 'new'."
+                                        },
+                                        "start": {
+                                            "description": "First block of the region (inclusive): raw multi-line content copied byte-exact from a fresh read (runs of repeated characters — backslashes, tabs, equals signs — must carry their EXACT on-disk count), matching exactly once. null means the region starts at line 1.",
+                                            "anyOf": [
+                                                {
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "type": "null"
+                                                }
+                                            ]
+                                        },
+                                        "end": {
+                                            "description": "Last block of the region (inclusive), same shape as 'start': byte-exact copy from a fresh read. null means the region runs to end of file.",
+                                            "anyOf": [
+                                                {
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "type": "null"
+                                                }
+                                            ]
+                                        },
+                                        "new": {
+                                            "type": "string",
+                                            "description": "Complete replacement for the whole inclusive region — no line numbers. Kept boundary lines must be echoed verbatim here; an empty string deletes the region. One trailing newline is absorbed."
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            ]
+                        }
+                    },
+                    "nonAtomic": {
+                        "type": "boolean",
+                        "description": "Set true for per-change partial application: successful changes land even if others fail, and the result reports which changes succeeded and which did not. Default is atomic (all-or-nothing)."
+                    }
+                },
+                "required": [
+                    "changes"
+                ],
+                "additionalProperties": false
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "system-register_plan",
+            "description": "Commits an agreed-upon execution plan for the current task. Call only after the user has approved your proposed plan, and immediately before starting the edits. The plan is plain text (steps and files to modify) and will be mirrored back to you at turn end for completion verification.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "plan": {
+                        "type": "string",
+                        "description": "The full approved plan as plain text: the steps to take and the files intended to be modified."
+                    }
+                },
+                "required": [
+                    "plan"
+                ],
+                "additionalProperties": false
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "system-spawn_subagent",
+            "description": "Launches a background subagent to work on a task in parallel with you. Non-blocking: it returns immediately with an id; the subagent runs (up to 2 at a time, extra spawns queue FIFO) and finalizes its own answer. Use system-subagent_status to poll and system-await_subagent to collect the result. Omit 'model' (or pass null) to inherit the model of your current session - this implicitly reuses your running executor so no second server starts.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "task": {
+                        "type": "string",
+                        "description": "What the subagent should do. Be specific and self-contained: it only sees this task (plus its tool results), not your conversation."
+                    },
+                    "model": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Model ID to run the subagent on. Omit or pass null to inherit your current model (reuses your live executor). Overrides a profile's model when both are set."
+                    },
+                    "profile": {
+                        "type": "string",
+                        "description": "Named subagent profile from config 'subagents' (tools, prompt, model, deadline defaults). Explicit arguments override the profile."
+                    },
+                    "tools": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Explicit tool allowlist for the child. Omit to inherit your full tool set (orchestration tools are always excluded). Read-only example: [\"system-read\", \"system-find\", \"system-list\", \"system-search_by_name\"]."
+                    },
+                    "mode": {
+                        "type": "string",
+                        "enum": [
+                            "stealth",
+                            "persistent"
+                        ],
+                        "description": "stealth (default): ephemeral, nothing written to the session DB. persistent: creates a real session row linked to your conversation for audit."
+                    },
+                    "deadlineSeconds": {
+                        "type": "integer",
+                        "description": "Fixed execution-time limit in seconds (default 600). Starts when the subagent actually begins running, not when it is queued; expiry reports status timed_out with its last activity."
+                    }
+                },
+                "required": [
+                    "task"
+                ],
+                "additionalProperties": false
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "system-await_subagent",
+            "description": "Blocks until the given subagent finishes (or timeoutSeconds elapses) and returns its final output or a death report. With no timeout it waits indefinitely; on wait-timeout it reports the subagent is still running so you can poll system-subagent_status or kill it instead of blocking.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "Subagent ID returned by system-spawn_subagent."
+                    },
+                    "timeoutSeconds": {
+                        "type": "integer",
+                        "description": "Max seconds to wait (omit or 0 = wait until it finishes)."
+                    }
+                },
+                "required": [
+                    "id"
+                ],
+                "additionalProperties": false
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "system-subagent_status",
+            "description": "Lists your subagents with status, elapsed time, last activity (what it was doing when it stopped), model, and session ID. Pass an id to inspect a single one; omit it for all of yours.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "Optional subagent ID to filter on. Omit to list all."
+                    }
+                },
+                "required": [],
+                "additionalProperties": false
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "system-kill_subagent",
+            "description": "Aborts a queued or running subagent. Queued ones are dropped immediately; running ones stop at the next stream boundary and report status killed with their last activity and any partial output.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "Subagent ID to abort."
+                    }
+                },
+                "required": [
+                    "id"
+                ],
+                "additionalProperties": false
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "system-compact",
+            "description": "Requests a context compaction for the current session. Calling it returns the compaction instructions; you must then call system-register_compaction with your full summary to complete it. The backend also injects this automatically when context usage reaches 80% of the window, so you may see it without having asked.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "system-register_compaction",
+            "description": "Completes an in-flight context compaction: wipes the session's model history and re-seeds it from your summary. Only call this as the direct follow-up to system-compact (whose result is the compaction prompt). The 'summary' argument must be your full compaction text following the prompt's numbered format.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "summary": {
+                        "type": "string",
+                        "description": "The full compaction summary text (plan/current step/done work/lessons/files, or the discussion equivalent)."
+                    }
+                },
+                "required": [
+                    "summary"
+                ],
+                "additionalProperties": false
+            }
+        }
+    }
+]

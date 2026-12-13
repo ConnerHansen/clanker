@@ -4,3 +4,4 @@ frontend/dist
 *.code-workspace
 .vscode/
 .clanker/
+.envrc
