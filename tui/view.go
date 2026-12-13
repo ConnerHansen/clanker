@@ -225,6 +225,11 @@ func (m Model) renderStatus() string {
 	modelString := "no model"
 	if m.state.selectedModel != "" {
 		modelString = m.state.selectedModel
+		if cfg := agent.GetAppConfig(); cfg != nil {
+			if mc := cfg.GetModelByID(m.state.selectedModel); mc != nil && mc.Name != "" {
+				modelString = mc.Name
+			}
+		}
 	}
 	timeString := time.Since(m.state.startTime).Truncate(time.Second).String() + " "
 

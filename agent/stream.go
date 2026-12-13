@@ -322,7 +322,7 @@ func readStream(resp *http.Response, channel chan any, engine AgentEngine) (stri
 			continue
 		}
 
-		if firstTokenAt.IsZero() && result.success {
+		if firstTokenAt.IsZero() && (result.thinking != "" || result.response != "" || result.toolCallChunk != nil) {
 			firstTokenAt = time.Now()
 		}
 
