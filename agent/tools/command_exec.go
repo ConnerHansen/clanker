@@ -65,7 +65,7 @@ func runCommandArgs(ctx *HandlerCtx, name string) structs.ToolCallResult {
 			return structs.ToolCallResult{Success: false, Result: map[string]any{"error": "tool requires a non-empty `script` argument (the full shell command to run); none was provided"}}
 		}
 	}
-	result := RunCommandArgs(run.Command, run.Params, ".", timeout)
+	result := RunCommandArgs(run.Command, run.Params, data.ActiveSessionDir(), timeout)
 	return structs.ToolCallResult{Success: result.Status == "success", Result: toResultMap(result)}
 }
 

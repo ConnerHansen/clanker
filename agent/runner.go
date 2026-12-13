@@ -198,10 +198,10 @@ func resolveReasoningForModel(mc *data.ModelConfig, chosen string) (string, bool
 // line is labeled instead.
 func environmentContext(rt *AgentRuntime) string {
 	lines := make([]string, 0, 4)
-	if dir := data.WorkingDirectory(); dir != "" {
+	if dir := data.ActiveSessionDir(); dir != "" {
 		lines = append(lines, "Working directory: "+dir)
 	}
-	if branch := data.GitBranch(); branch != "" {
+	if branch := data.ActiveSessionBranch(); branch != "" {
 		lines = append(lines, "Git branch: "+branch)
 	}
 

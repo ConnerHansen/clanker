@@ -10,6 +10,7 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -34,6 +35,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case workflowEventMsg:
 		m.handleWorkflowEvent(msg.ev)
 		return m, listenForResponse(m.ResponseChan)
+
+	case shellRunDoneMsg:
+		return m.handleShellRunDone(msg)
 
 	case HeaderMsg:
 		header := styleSystemHeaderText.Render("Clanker")
@@ -163,7 +167,7 @@ func (m Model) handleAgentMessage(msg tea.Msg) (tea.Model, tea.Cmd) {
 				case "debug":
 					f.appendText("thinking", v.Message)
 				case "console":
-					f.appendText("console", v.Message)
+					f.appendText("console", ansi.Strip(v.Message))
 				}
 			}
 			return m, listenForResponse(m.ResponseChan)
@@ -193,6 +197,10 @@ func (m Model) handleAgentMessage(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if len(m.pendingToolCalls) > 0 {
 				m.clearPendingTools()
 			}
+		}
+
+		if role == "console" {
+			v.Message = ansi.Strip(v.Message)
 		}
 
 		if v.Message != "" {
@@ -290,6 +298,10 @@ func (m Model) handleTick() (tea.Model, tea.Cmd) {
 		m.refreshLogViewport()
 	}
 
+	if m.shellView && m.listMode == listModeNone && !m.subagentView {
+		m.refreshShellViewport()
+	}
+
 	return m, tea.Tick(feedTickInterval(scrolledBack), func(t time.Time) tea.Msg { return tickMsg{} })
 }
 
@@ -311,12 +323,18 @@ func (m Model) handleResize(msg tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
 			viewport.WithWidth(msg.Width),
 			viewport.WithHeight(msg.Height-verticalMargin),
 		)
+		m.components.shellViewport = viewport.New(
+			viewport.WithWidth(msg.Width),
+			viewport.WithHeight(msg.Height-verticalMargin),
+		)
 		m.components.mainViewport.MouseWheelEnabled = true
 		m.components.mainViewport.MouseWheelDelta = 6
 		m.components.permissionViewport.MouseWheelEnabled = true
 		m.components.permissionViewport.MouseWheelDelta = 6
 		m.components.logViewport.MouseWheelEnabled = true
 		m.components.logViewport.MouseWheelDelta = 6
+		m.components.shellViewport.MouseWheelEnabled = true
+		m.components.shellViewport.MouseWheelDelta = 6
 		m.components.activeViewport = &m.components.mainViewport
 
 		// Fixed pool backing the /subagents live grid; sized per-frame by
@@ -344,6 +362,8 @@ func (m Model) handleResize(msg tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
 		m.components.permissionViewport.SetHeight(msg.Height - verticalMargin)
 		m.components.logViewport.SetWidth(msg.Width)
 		m.components.logViewport.SetHeight(msg.Height - verticalMargin)
+		m.components.shellViewport.SetWidth(msg.Width)
+		m.components.shellViewport.SetHeight(msg.Height - verticalMargin)
 	}
 
 	styleUser = styleUser.Width(msg.Width)
@@ -381,6 +401,8 @@ func (m Model) handleMouseWheel(msg tea.MouseWheelMsg) (tea.Model, tea.Cmd) {
 		// Scrolling off the bottom freezes follow; returning re-arms it on the
 		// next log tick (see refreshLogViewport).
 		m.components.logViewport = updatedVp
+	case &m.components.shellViewport:
+		m.components.shellViewport = updatedVp
 	case &m.components.permissionViewport:
 		m.components.permissionViewport = updatedVp
 	}

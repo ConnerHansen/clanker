@@ -183,6 +183,14 @@ type SystemSettings struct {
 	// SubagentMaxUnmanaged caps concurrent subagents running on unmanaged
 	// (remote/cloud) models. Default 5.
 	SubagentMaxUnmanaged int           `json:"subagentMaxUnmanaged,omitempty"`
+	// ShellCommand is the binary used to launch the persistent shell session
+	// (default "bash").
+	ShellCommand string `json:"shellCommand,omitempty"`
+	// ShellArgs are the arguments passed to ShellCommand (default ["--noprofile", "--norc"]).
+	ShellArgs []string `json:"shellArgs,omitempty"`
+	// ShellTranscriptLimit caps how many transcript lines are kept in the
+	// shell view (default 500).
+	ShellTranscriptLimit int `json:"shellTranscriptLimit,omitempty"`
 	Read                 *ReadSettings `json:"read,omitempty"` // system-read tool behavior (nil = all defaults)
 }
 
@@ -475,6 +483,30 @@ func (cfg *AppConfig) GetDefaultDiscoverySubagent() string {
 		return ""
 	}
 	return cfg.System.DefaultDiscoverySubagent
+}
+
+// GetShellCommand returns the configured shell binary. Default "bash".
+func (cfg *AppConfig) GetShellCommand() string {
+	if cfg == nil || cfg.System == nil || cfg.System.ShellCommand == "" {
+		return "bash"
+	}
+	return cfg.System.ShellCommand
+}
+
+// GetShellArgs returns the configured shell arguments. Default ["--noprofile", "--norc"].
+func (cfg *AppConfig) GetShellArgs() []string {
+	if cfg == nil || cfg.System == nil || cfg.System.ShellArgs == nil {
+		return []string{"--noprofile", "--norc"}
+	}
+	return cfg.System.ShellArgs
+}
+
+// GetShellTranscriptLimit returns the configured transcript line cap. Default 500.
+func (cfg *AppConfig) GetShellTranscriptLimit() int {
+	if cfg == nil || cfg.System == nil || cfg.System.ShellTranscriptLimit <= 0 {
+		return 500
+	}
+	return cfg.System.ShellTranscriptLimit
 }
 
 // GetReadNumbered reports whether the system-read tool should prefix lines with their

@@ -21,8 +21,13 @@ func (m Model) View() tea.View {
 	// Dynamic input styling based on mode
 	inputVal := m.components.input.Value()
 	isCommand := strings.HasPrefix(inputVal, "/")
+	isShell := m.shellMode
 	styles := m.components.input.Styles()
-	if isCommand {
+	if isShell {
+		styles.Focused.Base = styles.Focused.Base.Foreground(lipgloss.Color("#4dd0e1"))
+		styles.Focused.CursorLine = styles.Focused.CursorLine.Foreground(lipgloss.Color("#4dd0e1"))
+		styles.Focused.Placeholder = styles.Focused.Placeholder.Foreground(lipgloss.Color("#4dd0e1"))
+	} else if isCommand {
 		styles.Focused.Base = styles.Focused.Base.Foreground(lipgloss.Color("#FFD700"))
 		styles.Focused.CursorLine = styles.Focused.CursorLine.Foreground(lipgloss.Color("#FFD700"))
 		styles.Focused.Placeholder = styles.Focused.Placeholder.Foreground(lipgloss.Color("#FFD700"))
@@ -32,6 +37,13 @@ func (m Model) View() tea.View {
 		styles.Focused.Placeholder = styles.Focused.Placeholder.Foreground(lipgloss.Color("#777"))
 	}
 	m.components.input.SetStyles(styles)
+
+	// The input block's border takes the shell-mode blue when in shell mode;
+	// otherwise the neutral gray border.
+	inputBorder := borderNormal
+	if m.shellMode {
+		inputBorder = borderNormal.BorderForeground(lipgloss.Color("#4dd0e1"))
+	}
 
 	var bottomPanel string
 	panelHeight := 0
@@ -45,7 +57,7 @@ func (m Model) View() tea.View {
 			// viewport by the true height keeps them on screen.
 			panelHeight = lipgloss.Height(bottomPanel)
 		} else {
-			bottomPanel = borderNormal.Render(m.components.input.View())
+			bottomPanel = inputBorder.Render(m.components.input.View())
 			panelHeight = m.components.input.Height() + 2
 		}
 
@@ -55,7 +67,7 @@ func (m Model) View() tea.View {
 	case listModeAutocomplete:
 		bottomPanel = lipgloss.JoinVertical(lipgloss.Left,
 			m.components.inputList.View(),
-			borderNormal.Render(m.components.input.View()),
+			inputBorder.Render(m.components.input.View()),
 		)
 		panelHeight = m.components.inputList.Height() + m.components.input.Height() + 2
 	case listModeAsk:
@@ -66,7 +78,7 @@ func (m Model) View() tea.View {
 		bottomPanel = m.renderAskForm()
 		panelHeight = lipgloss.Height(bottomPanel)
 	default:
-		bottomPanel = borderNormal.Render(m.components.input.View())
+		bottomPanel = inputBorder.Render(m.components.input.View())
 		panelHeight = m.components.input.Height() + 2
 	}
 
@@ -106,8 +118,9 @@ func (m Model) View() tea.View {
 	// The grid, the log view, and the main/alt viewports each own the viewport
 	// region exclusively; any overlay (select, permission, ask) suppresses the
 	// grid and log in favor of the activeViewport.
-	gridActive := m.subagentView && m.listMode == listModeNone && len(m.activeSubagentFeeds()) > 0
-	logActive := !gridActive && m.logView && m.listMode == listModeNone
+	gridActive := m.subagentView && m.listMode == listModeNone && len(m.activeSubagentFeeds()) > 0 && !m.shellView
+	logActive := !gridActive && m.logView && m.listMode == listModeNone && !m.shellView
+	shellActive := !gridActive && !logActive && m.shellView && m.listMode == listModeNone
 	if gridActive {
 		cells, more := subagentGridLayout(m.components.width, calculatedHeight, len(m.activeSubagentFeeds()))
 		m.layoutSubagentGrid(cells, more)
@@ -115,6 +128,9 @@ func (m Model) View() tea.View {
 	} else if logActive {
 		m.applyLayoutViewport(calculatedHeight)
 		rows = append(rows, m.components.logViewport.View())
+	} else if shellActive {
+		m.applyLayoutViewport(calculatedHeight)
+		rows = append(rows, m.components.shellViewport.View())
 	} else if m.components.activeViewport != nil {
 		m.applyLayoutViewport(calculatedHeight)
 		rows = append(rows, m.components.activeViewport.View())
@@ -244,9 +260,12 @@ func (m Model) renderStatus() string {
 	if n := agent.MainRuntimePendingUserMessages(); n > 0 {
 		statusParts = append(statusParts, fmt.Sprintf("%d pending input%s", n, plural(n)))
 	}
-	// Environment (working directory + git branch), fetched once at model
-	// init — both are stable for the process's lifetime. The branch item is
-	// hidden when the git lookup failed (not a repo, git missing).
+	// Shell entry: leading, light cyan, only when shell mode is active.
+	if m.shellMode {
+		statusParts = append([]string{styleShellStatus.Render("shell")}, statusParts...)
+	}
+	// Environment (working directory + git branch), refreshed after each shell
+	// run. The branch item is hidden when the git lookup failed (not a repo).
 	if m.envDir != "" {
 		statusParts = append(statusParts, "🖿 "+m.envDir)
 	}

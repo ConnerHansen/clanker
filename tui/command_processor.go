@@ -46,7 +46,7 @@ func staticCommandItems() []CommandDefinition {
 	return []CommandDefinition{
 		{Key: "/context"}, {Key: "/reasoning"}, {Key: "/model"}, {Key: "/session"},
 		{Key: "/rerun"}, {Key: "/config"}, {Key: "/stealth"}, {Key: "/subagents"},
-		{Key: "/log"}, {Key: "/discover"}, {Key: "/compact"}, {Key: "/reload-skills"},
+		{Key: "/shell"}, {Key: "/log"}, {Key: "/discover"}, {Key: "/compact"}, {Key: "/reload-skills"},
 		{Key: "/workflow"},
 		{Key: "/exit"},
 	}
@@ -372,6 +372,11 @@ func (m *Model) runConfigCommand() (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) runExitCommand() (tea.Model, tea.Cmd) {
+	if m.shellSession != nil {
+		m.shellSession.Close()
+		m.shellSession = nil
+	}
+	m.shellTranscript = nil
 	return m, tea.Quit
 }
 

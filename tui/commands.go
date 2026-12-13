@@ -23,6 +23,7 @@ var commandRegistry = []CommandDefinition{
 	{Key: "/config", Pattern: `^/config(\s+.*)?$`, IsRegex: true, Handler: func(m *Model, _ string) (tea.Model, tea.Cmd) { return m.runConfigCommand() }, HelpText: "Configure settings"},
 	{Key: "/stealth", Pattern: "/stealth", Handler: func(m *Model, _ string) (tea.Model, tea.Cmd) { return m.runStealthCommand() }, HelpText: "Toggle stealth mode (no DB writes)"},
 	{Key: "/subagents", Pattern: "/subagents", Handler: func(m *Model, _ string) (tea.Model, tea.Cmd) { return m.runSubagentsCommand() }, HelpText: "List subagents (status, activity, output)"},
+	{Key: "/shell", Pattern: "/shell", Handler: func(m *Model, _ string) (tea.Model, tea.Cmd) { return m.runShellCommand() }, HelpText: "Toggle the shell view (esc closes)"},
 	{Key: "/log", Pattern: "/log", Handler: func(m *Model, _ string) (tea.Model, tea.Cmd) { return m.runLogCommand() }, HelpText: "Toggle the live log view (esc closes)"},
 	{Key: "/discover", Pattern: "/discover", Handler: func(m *Model, _ string) (tea.Model, tea.Cmd) { return m.runDiscoverCommand() }, HelpText: "Map the project structure into .clanker/project.md via subagents"},
 	{Key: "/compact", Pattern: "/compact", Handler: func(m *Model, _ string) (tea.Model, tea.Cmd) { return m.runCompactCommand() }, HelpText: "Compact session context into a summary (manual compaction)"},
