@@ -72,8 +72,8 @@ func systemSkillsToolDef(skills []Skill) Tool {
 // Keep in sync with tui/commands.go's static registry (enforced by test).
 var ReservedSlashCommands = []string{
 	"context", "model", "reasoning", "session", "rerun", "config",
-	"stealth", "subagents", "discover", "compact", "exit", "log",
-	"reload-skills",
+	"stealth", "subagents", "discover", "compact", "exit", "log", "shell",
+	"reload-skills", "workflow",
 }
 
 // AddSkills merges skills into the config's loaded set, ordered by name: an

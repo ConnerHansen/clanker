@@ -46,43 +46,10 @@
         }
     },
     {
-        "id": "inkling-2-mini-iq4",
-        "name": "Inkling 2 Mini IQ4",
+        "id": "Inkling-2-Mini",
+        "name": "Inkling 2 Mini Q4",
         "executor": "llama.cpp",
-        "command": "llama-server",
         "managed": true,
-        "port_flag": "--port",
-        "port_range": "8000-9999",
-        "params": [
-            "--no-webui",
-            "-hf",
-            "ggml-org/Inkling-2-Mini-GGUF:IQ4_NL",
-            "--jinja",
-            "--context-shift",
-            "-c",
-            "262144",
-            "--no-mmproj",
-            "--load-mode",
-            "none",
-            "--temp",
-            "1.0",
-            "--top-p",
-            "1.0",
-            "-fa",
-            "1",
-            "--top-k",
-            "0",
-            "--min-p",
-            "0.0",
-            "-ngl",
-            "999",
-            "-t",
-            "32",
-            "--repeat-penalty",
-            "1.0",
-            "--presence-penalty",
-            "0.1"
-        ],
         "reasoning": {
             "options": [
                 "minimal",
@@ -94,7 +61,14 @@
             ],
             "default": "high",
             "enabled": true
-        }
+        },
+        "command": "loom-serve",
+        "port_flag": "--listen=127.0.0.1:${PORT}",
+        "port_range": "9000-9999",
+        "params": [
+            "--model=~/.loom/models/inkling-2-unsloth",
+            "--device=amdgpu"
+        ]
     },
     {
         "id": "some_hosted_model",

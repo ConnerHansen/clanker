@@ -12,6 +12,40 @@ import (
 // processInput handles keys in the default (no overlay) mode. Returning a nil
 // model passes the key through to the textarea for normal editing.
 func (m *Model) processInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	// Shell mode: enter inserts newline (default textarea behavior — passed
+	// through to the widget); ctrl+j submits; ESC interrupts or exits;
+	// backspace on empty (outside shell view) exits shell mode.
+	if m.shellMode {
+		switch msg.String() {
+		case "esc":
+			if m.shellRunning {
+				return m.cancelRunningShell()
+			}
+			m.exitShellMode()
+			return m, nil
+		case "ctrl+j":
+			return m.submitShellScript()
+		case "backspace", "delete":
+			// Inside the shell view, deletion always passes through (stay in
+			// shell mode); outside it, deleting the only character drops out.
+			if !m.shellView && strings.TrimSpace(m.components.input.Value()) == "" {
+				m.exitShellMode()
+				return m, nil
+			}
+		}
+	}
+
+	// Enter shell mode only when the whole input is exactly '!' (first char
+	// typed into an empty buffer). Otherwise '!' passes through normally.
+	if msg.String() == "!" && !m.shellMode && strings.TrimSpace(m.components.input.Value()) == "" {
+		m.shellMode = true
+		m.components.input.SetValue("")
+		if m.shellSession == nil {
+			m.ensureShellSession()
+		}
+		return m, nil
+	}
+
 	switch msg.String() {
 	case "esc":
 		// Log view, then subagent grid each own ESC before a final press
@@ -41,6 +75,11 @@ func (m *Model) processInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 
 	case "enter":
+		// Shell mode: Enter inserts a newline (script-style); never dispatch.
+		if m.shellMode {
+			return nil, nil
+		}
+		// (further handling below)
 		if m.state.state == stateIdle {
 			userText := m.components.input.Value()
 			if strings.HasPrefix(userText, "/") {
@@ -63,6 +102,10 @@ func (m *Model) processInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case "ctrl+j":
+		// Shell mode: let the shell own ctrl+j (submit the buffer).
+		if m.shellMode {
+			return m.submitShellScript()
+		}
 		userText := m.components.input.Value()
 		// A pending system-ask form owns the interaction; never start a second
 		// agent run from a stale or half-typed line underneath it.
@@ -221,7 +264,9 @@ func (m Model) processAutocomplete(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if argPart != "" {
 				return m.handleCommand(item.name + " " + argPart)
 			}
-			return m.handleCommand(item.name)
+			// Named entries (e.g. "/workflow foo") carry the full command name in
+			// data ("/workflow foo") so args survive into the handler.
+			return m.handleCommand(item.data.(string))
 		}
 		// Fall through to normal submit if no navigation occurred
 		return m.processInput(msg)

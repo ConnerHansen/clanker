@@ -42,6 +42,7 @@ var (
 	styleToolSuccess      = lipgloss.NewStyle().Foreground(lipgloss.Color("#3a72a6")).MarginLeft(1) // dim cyan
 	styleToolFailure      = lipgloss.NewStyle().Foreground(lipgloss.Color("#9b2e26")).MarginLeft(1) // dim yellow
 	styleToolSuccessTitle = lipgloss.NewStyle().Foreground(lipgloss.Color("#4dd0e1")).Bold(true).MarginLeft(1)
+	styleShellMode = lipgloss.NewStyle().Foreground(lipgloss.Color("#4dd0e1"))
 	styleToolFailureTitle = lipgloss.NewStyle().Foreground(lipgloss.Color("#c9281d")).Bold(true).MarginLeft(1)
 
 	styleStatusActive   = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#005f00"))
@@ -103,6 +104,10 @@ var (
 				BorderForeground(colorInfo).
 				Padding(1, 2)
 
+	// Historical tool-header blue (same hue as the tool-success title) for the
+	// shell input line + status entry. No bold, no margin.
+	styleShellStatus = styleShellMode
+
 	colorHeaderForeground       = lipgloss.Color("#5ebbfd")
 	colorHeaderBorderForeground = lipgloss.Color("#50748e")
 	styleSystemHeaderText       = lipgloss.NewStyle().
@@ -121,4 +126,18 @@ var (
 			MarginBottom(1).
 			Border(lipgloss.NormalBorder(), false, false, true, false).
 			BorderForeground(colorHeaderBorderForeground)
+
+	// Workflow statusbar entries: done=dark green, failed/cancelled=red,
+	// running=green, pending=gray; per-state chips: gate=blue, model=purple,
+	// running=green, done=dark green, failed=red, pending=gray.
+	styleWfDone          = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#2d5a2d"))
+	styleWfFailed        = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#6b1f1f"))
+	styleWfRunning       = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#005f00"))
+	styleWfPending       = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#4a4a4a"))
+	styleWfStateFailed   = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#6b1f1f"))
+	styleWfStateDone     = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#2d5a2d"))
+	styleWfStatePending  = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#4a4a4a"))
+	styleWfStateRunning  = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#005f00"))
+	styleWfStateGate     = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#005f9a"))
+	styleWfStateModel    = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#3d2b6b"))
 )

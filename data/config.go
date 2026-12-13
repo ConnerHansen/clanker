@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"clankerv2/workflow"
 )
 
 // ContainerSettings defines settings for running a model in a container
@@ -181,6 +183,14 @@ type SystemSettings struct {
 	// SubagentMaxUnmanaged caps concurrent subagents running on unmanaged
 	// (remote/cloud) models. Default 5.
 	SubagentMaxUnmanaged int           `json:"subagentMaxUnmanaged,omitempty"`
+	// ShellCommand is the binary used to launch the persistent shell session
+	// (default "bash").
+	ShellCommand string `json:"shellCommand,omitempty"`
+	// ShellArgs are the arguments passed to ShellCommand (default ["--noprofile", "--norc"]).
+	ShellArgs []string `json:"shellArgs,omitempty"`
+	// ShellTranscriptLimit caps how many transcript lines are kept in the
+	// shell view (default 500).
+	ShellTranscriptLimit int `json:"shellTranscriptLimit,omitempty"`
 	Read                 *ReadSettings `json:"read,omitempty"` // system-read tool behavior (nil = all defaults)
 }
 
@@ -190,9 +200,11 @@ type SystemSettings struct {
 // (models.json, tools.json, tools/**/tool.json) and are identity-merged across
 // layers — see AddModels/AddTools. Global layer: CLANKER_HOME|~/.clanker.
 type AppConfig struct {
-	Models    []ModelConfig              `json:"-"`
-	Tools     []Tool                     `json:"-"`
-	Skills    []Skill                    `json:"-"` // OpenAI-style skills from <layer>/skills (see skills.go)
+	Models      []ModelConfig              `json:"-"`
+	Tools       []Tool                     `json:"-"`
+	Skills      []Skill                    `json:"-"` // OpenAI-style skills from <layer>/skills (see skills.go)
+	Workflows         []*workflow.DiscoveredWorkflow `json:"-"` // workflow docs from <layer>/workflows (see workflow/discover.go)
+	WorkflowDiagnostics []string                    `json:"-"` // human-readable workflow-loading issues from this load/reload
 	// SkillDiagnostics collects human-readable skill-loading issues (warnings for
 	// malformed files, errors for collisions) at config load: the TUI flushes them
 	// to its console at start-up because loading precedes any UI channel.
@@ -331,6 +343,12 @@ func LoadLayeredConfig() *AppConfig {
 	merged.AddSkills(local.Skills...)
 	merged.SkillDiagnostics = append(merged.SkillDiagnostics, local.SkillDiagnostics...)
 
+	// Workflows merge by name; a local doc shadows its global twin. The top-level
+	// diagnostic list is built from the merged roster (whose entries carry their
+	// own diagnostics) so boot can flush them as console lines.
+	merged.Workflows = workflow.MergeWorkflows(global.Workflows, local.Workflows)
+	merged.WorkflowDiagnostics = collectWorkflowDiagnostics(merged.Workflows)
+
 	// Skills merged by identity (AddSkills): a local skill with the same name
 	// SHADOWS the global one. Reserved built-in command names are rejected on
 	// the final set, and system-skills is appended to the tool list when any
@@ -385,6 +403,7 @@ func loadLayer(dir string) *AppConfig {
 
 	walkToolsDir(filepath.Join(dir, "tools"), cfg)
 	loadSkillsDir(filepath.Join(dir, "skills"), cfg)
+	cfg.Workflows = loadWorkflowsLayer(dir)
 	return cfg
 }
 
@@ -464,6 +483,30 @@ func (cfg *AppConfig) GetDefaultDiscoverySubagent() string {
 		return ""
 	}
 	return cfg.System.DefaultDiscoverySubagent
+}
+
+// GetShellCommand returns the configured shell binary. Default "bash".
+func (cfg *AppConfig) GetShellCommand() string {
+	if cfg == nil || cfg.System == nil || cfg.System.ShellCommand == "" {
+		return "bash"
+	}
+	return cfg.System.ShellCommand
+}
+
+// GetShellArgs returns the configured shell arguments. Default ["--noprofile", "--norc"].
+func (cfg *AppConfig) GetShellArgs() []string {
+	if cfg == nil || cfg.System == nil || cfg.System.ShellArgs == nil {
+		return []string{"--noprofile", "--norc"}
+	}
+	return cfg.System.ShellArgs
+}
+
+// GetShellTranscriptLimit returns the configured transcript line cap. Default 500.
+func (cfg *AppConfig) GetShellTranscriptLimit() int {
+	if cfg == nil || cfg.System == nil || cfg.System.ShellTranscriptLimit <= 0 {
+		return 500
+	}
+	return cfg.System.ShellTranscriptLimit
 }
 
 // GetReadNumbered reports whether the system-read tool should prefix lines with their

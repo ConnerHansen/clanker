@@ -3,6 +3,7 @@ package tui
 import (
 	"clankerv2/agent"
 	"clankerv2/data"
+	"clankerv2/shell"
 	"context"
 	"log"
 	"time"
@@ -145,7 +146,10 @@ type Components struct {
 	permissionViewport viewport.Model
 	// logViewport backs the /log full-screen view: it shows (and streams) the
 	// in-memory global log via agent.SessionLog().Contents().
-	logViewport    viewport.Model
+	logViewport viewport.Model
+	// shellViewport backs the /shell full-screen view: shows the transcript
+	// of the active shell session.
+	shellViewport  viewport.Model
 	activeViewport *viewport.Model
 	// lastActiveWasMain mirrors activeViewport one frame behind; applyLayout
 	// uses it to detect the first frame of each main<->diff switch.
@@ -170,7 +174,7 @@ type Components struct {
 // their geometry current while they are off screen (see applyLayoutViewport).
 func (c *Components) inactiveViewports() []*viewport.Model {
 	var out []*viewport.Model
-	for _, vp := range []*viewport.Model{&c.mainViewport, &c.permissionViewport, &c.logViewport} {
+	for _, vp := range []*viewport.Model{&c.mainViewport, &c.permissionViewport, &c.logViewport, &c.shellViewport} {
 		if vp != c.activeViewport {
 			out = append(out, vp)
 		}
@@ -213,6 +217,17 @@ type Model struct {
 	subagentFeeds     []*subagentFeed
 	subagentGridCells []subCellLayout
 	subagentGridMore  int
+	workflowFeeds     []*workflowFeed
+
+	// shellMode is entered by typing a leading '!' (sticky, not derived from input).
+	// shellView adds the dedicated full-screen /shell view on top.
+	shellMode     bool
+	shellView     bool
+	shellSavedSubagent bool
+	shellSession  *shell.Session
+	shellTranscript []string
+	shellRunning  bool
+	shellRunGen   uint64
 }
 
 func NewModel(version string) Model {
@@ -260,11 +275,15 @@ func NewModel(version string) Model {
 	// must comfortably exceed the number of chunks a typical project produces.
 	responseChan := make(chan any, 256)
 
-	// Skill loading happens at config load — before this channel exists — so its
-	// diagnostics (malformed files, collisions) are recorded on the config and
-	// flushed here as console lines: they render immediately at start-up.
+	// Skill and workflow loading happen at config load — before this channel
+	// exists — so their diagnostics (malformed files, collisions, reserved
+	// names) are recorded on the config and flushed here as console lines:
+	// they render immediately at start-up.
 	if cfg := agent.GetAppConfig(); cfg != nil {
 		for _, line := range cfg.SkillDiagnostics {
+			responseChan <- data.Response{Type: "console", Message: line}
+		}
+		for _, line := range cfg.WorkflowDiagnostics {
 			responseChan <- data.Response{Type: "console", Message: line}
 		}
 	}
@@ -283,6 +302,11 @@ func NewModel(version string) Model {
 			log.Println("[subagent] TUI response channel full; dropped event")
 		}
 	})
+
+	// Track the active session directory/branch on the data layer so every tool
+	// invocation and the system prompt address the session's cwd (no process-wide
+	// os.Chdir).
+	data.SetActiveSession(data.WorkingDirectory(), data.GitBranch())
 
 	return Model{
 		ready:             false,

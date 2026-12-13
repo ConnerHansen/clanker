@@ -2,11 +2,30 @@ package tui
 
 import (
 	"clankerv2/data"
+	"clankerv2/workflow"
 	"strings"
 	"testing"
 
 	"charm.land/bubbles/v2/list"
 )
+
+// validWorkflowFixture returns a minimal valid Workflow document for roster
+// entries in autocomplete tests.
+func validWorkflowFixture(t *testing.T) *workflow.Workflow {
+	t.Helper()
+	return &workflow.Workflow{
+		ID:          "alpha",
+		Name:        "Alpha",
+		AutoApprove: true,
+		Executor:    workflow.Executor{Language: "bash"},
+		Root: &workflow.Node{
+			Type: workflow.NodeSequence,
+			Children: []*workflow.Node{
+				{Type: workflow.NodeState, ID: "a", Kind: "argv", Command: []string{"bash", "-c", "echo a"}, Env: []string{"PATH=/usr/bin:/bin"}},
+			},
+		},
+	}
+}
 
 func TestSplitSkillCommand(t *testing.T) {
 	cases := []struct {
@@ -29,15 +48,19 @@ func TestSplitSkillCommand(t *testing.T) {
 	}
 }
 
-// TestBuildAutocompleteItemsIncludesSkills guards against skills being loaded
-// but missing from the typed /-command list: every registered command and
-// every skill name must appear, sorted.
+// TestBuildAutocompleteItemsIncludesSkills guards against skills and workflows
+// being loaded but missing from the typed /-command list: every registered
+// command, every skill name, and every usable workflow must appear, sorted.
 func TestBuildAutocompleteItemsIncludesSkills(t *testing.T) {
 	cfg := &data.AppConfig{
 		Skills: []data.Skill{
 			{Name: "jira-get_ticket", Description: "d"},
 			{Name: "zzz_last", Description: "d"},
 			{Name: "aaa_first", Description: "d"},
+		},
+		Workflows: []*workflow.DiscoveredWorkflow{
+			{Name: "alpha", Path: "/x/alpha.json", Doc: validWorkflowFixture(t)},
+			{Name: "broken", Path: "/x/broken.json", Diagnostics: []string{"err"}}, // unusable: excluded
 		},
 	}
 	items := buildAutocompleteItems(cfg)
@@ -47,6 +70,7 @@ func TestBuildAutocompleteItemsIncludesSkills(t *testing.T) {
 		wantStatic[def.Key] = true
 	}
 	gotSkills := map[string]bool{}
+	gotWorkflows := map[string]bool{}
 	seen := make(map[string]bool, len(items))
 	var prev string
 	for i, it := range items {
@@ -61,17 +85,26 @@ func TestBuildAutocompleteItemsIncludesSkills(t *testing.T) {
 		prev = mi.name
 		switch {
 		case wantStatic[mi.name]:
+		case strings.HasPrefix(mi.name, "/workflow "):
+			gotWorkflows[strings.TrimPrefix(mi.name, "/workflow ")] = true
 		default:
 			gotSkills[strings.TrimPrefix(mi.name, "/")] = true
 		}
 	}
-	if len(items) != len(commandRegistry)+3 {
-		t.Fatalf("got %d autocomplete items, want %d (registry + 3 skills)", len(items), len(commandRegistry)+3)
+	wantItems := len(commandRegistry) + len(cfg.Skills) + 1 // 1 usable workflow (broken excluded)
+	if len(items) != wantItems {
+		t.Fatalf("got %d autocomplete items, want %d (registry + 3 skills + 1 usable workflow)", len(items), wantItems)
 	}
 	for _, s := range cfg.Skills {
 		if !gotSkills[s.Name] {
 			t.Errorf("skill /%s missing from autocomplete items", s.Name)
 		}
+	}
+	if !gotWorkflows["alpha"] {
+		t.Errorf("workflow /workflow alpha missing from autocomplete items")
+	}
+	if _, ok := gotWorkflows["broken"]; ok {
+		t.Errorf("unusable workflow \"broken\" listed in autocomplete items")
 	}
 
 	// nil config (agent not initialized) must still yield the static set.

@@ -109,3 +109,14 @@ func ReloadSkills() *data.ReloadResult {
 	}
 	return res
 }
+
+// ReloadWorkflows re-scans the live AppConfig's workflow roster. Diagnostics
+// are appended to cfg.WorkflowDiagnostics (the TUI flushes that list at reload).
+// Returns nil when no config is loaded.
+func ReloadWorkflows() *data.WorkflowReloadResult {
+	cfg := GetAppConfig()
+	if cfg == nil {
+		return nil
+	}
+	return cfg.ReloadWorkflows()
+}
