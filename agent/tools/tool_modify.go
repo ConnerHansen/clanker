@@ -92,7 +92,7 @@ func handleModify(ctx *HandlerCtx, name string) structs.ToolCallResult {
 		if len(simulated) == 1 {
 			modifyPrompt = "Modify file: " + repPath + " (non-atomic)"
 		}
-		permResult := ctx.requestPermission(ctx.channel, "system-modify", repPath, "update", modifyPrompt, &data.PermissionViewport{Kind: "diff", Content: diffContent})
+		permResult := ctx.requestPermission(ctx.channel, PermissionRequestSpec{AgentID: agentIDOf(ctx), Tool: "system-modify", Path: repPath, Action: "update", Prompt: modifyPrompt, Viewport: &data.PermissionViewport{Kind: "diff", Content: diffContent}})
 		if strings.Contains(permResult, "denied") {
 			return structs.ToolCallResult{Success: false, Result: map[string]any{"result": permResult}}
 		}
@@ -160,7 +160,7 @@ func handleModify(ctx *HandlerCtx, name string) structs.ToolCallResult {
 	} else if repPath != "" {
 		modifyPrompt += ", e.g. " + repPath
 	}
-	permResult := ctx.requestPermission(ctx.channel, "system-modify", repPath, "update", modifyPrompt, &data.PermissionViewport{Kind: "diff", Content: diffContent})
+	permResult := ctx.requestPermission(ctx.channel, PermissionRequestSpec{AgentID: agentIDOf(ctx), Tool: "system-modify", Path: repPath, Action: "update", Prompt: modifyPrompt, Viewport: &data.PermissionViewport{Kind: "diff", Content: diffContent}})
 	if strings.Contains(permResult, "denied") {
 		return structs.ToolCallResult{Success: false, Result: map[string]any{"result": permResult}}
 	}

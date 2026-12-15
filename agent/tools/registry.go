@@ -17,6 +17,16 @@ type HandlerCtx struct {
 }
 
 // ToolHandler executes one invocation of a built-in (non command-backed) tool.
+
+// agentIDOf returns the owning run ID for a handler invocation ("" when the
+// runtime is nil, e.g. in tests). Used to stamp request specs.
+func agentIDOf(ctx *HandlerCtx) string {
+	if ctx == nil || ctx.rt == nil {
+		return ""
+	}
+	return ctx.rt.RunID()
+}
+
 type ToolHandler func(ctx *HandlerCtx, name string) structs.ToolCallResult
 
 // toolRegistry maps a tool name to its handler. Built-in tools register from

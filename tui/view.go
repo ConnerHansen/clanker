@@ -49,8 +49,8 @@ func (m Model) View() tea.View {
 	panelHeight := 0
 	switch m.listMode {
 	case listModePermission:
-		if m.permissionPrompt != nil {
-			bottomPanel = m.renderPermissionPrompt()
+		if e := m.promptQueue.head(); e != nil && e.kind == entryPermission {
+			bottomPanel = m.renderPermissionPrompt(e.perm, e.selected)
 			// Measured, not fixed: long header lines wrap at terminal width
 			// and push the block past its old 10-row assumption, clipping the
 			// Allow/Deny rows off the bottom of the screen. Shrinking the
@@ -158,15 +158,15 @@ func (m Model) View() tea.View {
 	var cursor *tea.Cursor
 	switch m.listMode {
 			case listModeAsk:
-				if f := &m.askState.fields[m.askState.active]; f.editing && m.components.askTextInputReady {
+				if a := m.activeAskState(); a != nil && len(a.fields) > 0 && a.fields[a.active].editing && m.components.askTextInputReady {
 					if c := m.components.askTextInput.Cursor(); c != nil {
 						// Content starts 2 rows below the panel top (top border row +
 						// top padding); the input sits at content line inputContentLine.
 						// The X offset is data-driven (inputColOffset): box left padding
 						// (2) plus whatever prefix precedes the field — a 2-col indent for
 						// bare free-response, or the arrow prefix for the inline row.
-						c.Y += calculatedHeight + toolPanelHeight + subagentBarHeight + workflowBarHeight + 2 + m.askState.inputContentLine
-						c.X += m.askState.inputColOffset
+						c.Y += calculatedHeight + toolPanelHeight + subagentBarHeight + workflowBarHeight + 2 + a.inputContentLine
+						c.X += a.inputColOffset
 						cursor = c
 					}
 				}
@@ -325,26 +325,28 @@ func (m Model) renderPendingTools() string {
 	return styleToolsBorder.Width(m.components.width).Render(strings.Join(lines, "\n"))
 }
 
-func (m *Model) renderPermissionPrompt() string {
-	perm := m.permissionPrompt
+func (m *Model) renderPermissionPrompt(perm *data.PermissionRequest, selected int) string {
+	if perm == nil {
+		return ""
+	}
 
 	allowStyle := styleAskYes
 	disallowStyle := styleAskNo
 
-	if m.permissionSelectedIndex != 0 {
+	if selected != 0 {
 		allowStyle = allowStyle.Foreground(lipgloss.Color("#555"))
 	}
-	if m.permissionSelectedIndex != 1 {
+	if selected != 1 {
 		disallowStyle = disallowStyle.Foreground(lipgloss.Color("#555"))
 	}
 
 	allowPrefix := "  "
-	if m.permissionSelectedIndex == 0 {
+	if selected == 0 {
 		allowPrefix = selectedPrefix
 		allowStyle = allowStyle.Background(styleAskSelected.GetBackground())
 	}
 	disallowPrefix := "  "
-	if m.permissionSelectedIndex == 1 {
+	if selected == 1 {
 		disallowPrefix = selectedPrefix
 		disallowStyle = disallowStyle.Background(styleAskSelected.GetBackground())
 	}

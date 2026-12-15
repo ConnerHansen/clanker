@@ -9,24 +9,15 @@ import (
 
 // prompts.go is the shared plumbing behind every blocking UI prompt — today
 // permission approvals and system-ask questions, tomorrow any other prompt a
-// tool or hook wants to surface. Both paths run through the same registry,
-// the same emit-and-wait helper, and the same result-delivery rules, so a new
-// prompt kind only needs a payload type plus a small wrapper function (see
-// RequestPermission in agent.go and AskUser in askuser.go for the two current
-// examples).
+// tool or hook wants to surface. Multiple requests from concurrent agents
+// (main + subagents) queue in the registry; each entry carries its owning
+// agent ID so a kill can auto-resolve the right ones.
 //
 // Result delivery is FIRST-RESPONSE-WINS: the entry is removed from the
 // registry under lock before the result is sent, so exactly one resolver can
 // ever unblock the waiting tool goroutine; racing resolvers are dropped with
-// a log line. That keeps the registry correct no matter which client
-// answered and sets the groundwork for parallel UIs (e.g. CLI + web):
-// whichever interface resolves the prompt unblocks the run, and once
-// resolution events are broadcast to every client, one answer dismisses the
-// prompt in all of them without any change to this layer.
+// a log line.
 
-// PromptKind names the payload type a pending prompt carries on the UI
-// channel. A future prompt form is a new kind + payload type; nothing else in
-// this file needs to know about it.
 type PromptKind string
 
 const (
@@ -34,13 +25,10 @@ const (
 	PromptAsk        PromptKind = "ask"
 )
 
-// pendingPrompt tracks one blocking UI request. The tool goroutine that
-// raised it blocks on Result until the UI calls the matching Resolve*; the
-// buffered channel makes delivery non-blocking, and the map delete in
-// deliverPromptResult keeps it idempotent regardless of timing.
 type pendingPrompt struct {
-	Kind   PromptKind
-	Result chan any // kind's final result: bool for permission, JSON envelope string for ask
+	Kind    PromptKind
+	AgentID string
+	Result  chan any
 }
 
 var (
@@ -49,8 +37,6 @@ var (
 	idCounter int
 )
 
-// nextPromptID mints a globally unique prompt id, namespaced by kind so the
-// registry never mixes payload types ("perm-3", "ask-7").
 func nextPromptID(kind PromptKind) string {
 	promptMu.Lock()
 	defer promptMu.Unlock()
@@ -59,13 +45,11 @@ func nextPromptID(kind PromptKind) string {
 }
 
 // presentPrompt registers the pending entry, emits the payload on the UI
-// channel, and returns the result channel the caller blocks on. The send must
-// not block in practice: every consumer passes a buffered or actively drained
-// channel (runtime channels are buffered; subagent relays drop + log when
-// full). Callers mint the id with nextPromptID before calling this so the
-// duplicate check below is meaningful.
-func presentPrompt(kind PromptKind, id string, channel chan any, payload any) <-chan any {
-	entry := &pendingPrompt{Kind: kind, Result: make(chan any, 1)}
+// channel, and returns the result channel the caller blocks on.
+// agentID identifies the owning run (empty for the main runtime); it is stored
+// with the entry so kill paths can resolve only that agent's prompts.
+func presentPrompt(kind PromptKind, id string, agentID string, channel chan any, payload any) <-chan any {
+	entry := &pendingPrompt{Kind: kind, AgentID: agentID, Result: make(chan any, 1)}
 
 	promptMu.Lock()
 	if _, dup := prompts[id]; dup {
@@ -103,38 +87,51 @@ func deliverPromptResult(kind PromptKind, id string, result any) bool {
 	return true
 }
 
-// promptPendingCount reports how many prompts of a kind are awaiting a
-// response. AskUser uses it to keep at most one question form in flight (the
-// model-facing contract); permissions may queue behind each other.
-func promptPendingCount(kind PromptKind) int {
+// resolveAgentPrompts delivers result to every pending prompt owned by agentID
+// (without blocking the caller on each delivery). Used by subagent kill to
+// unblock a run stuck on a permission/ask prompt. Returns the number resolved.
+func resolveAgentPrompts(agentID string, resultFn func(kind PromptKind) (any, bool)) int {
 	promptMu.Lock()
-	defer promptMu.Unlock()
+	ids := make([]string, 0)
+	for id, entry := range prompts {
+		if entry.AgentID == agentID {
+			ids = append(ids, id)
+		}
+	}
+	promptMu.Unlock()
+
 	n := 0
-	for _, e := range prompts {
-		if e.Kind == kind {
+	for _, id := range ids {
+		// Re-check and resolve per kind so the right envelope is sent.
+		promptMu.Lock()
+		entry, ok := prompts[id]
+		promptMu.Unlock()
+		if !ok {
+			continue
+		}
+		res, deliver := resultFn(entry.Kind)
+		if !deliver {
+			continue
+		}
+		if deliverPromptResult(entry.Kind, id, res) {
 			n++
 		}
+	}
+	if n > 0 {
+		log.Printf("agent %s: resolved %d pending prompt(s)", agentID, n)
 	}
 	return n
 }
 
-// ---------------------------------------------------------------------------
 // Resolve entry points (exported for UI backends: TUI, Wails app). All prompt
 // exits live here so the registry has a single surface.
 
-// ResolvePermission delivers a permission decision to the blocked
-// RequestPermission call. True approves, false denies; the tool layer reads
-// "denied" back in the resulting message string (see RequestPermission).
 func ResolvePermission(id string, allowed bool) {
 	if deliverPromptResult(PromptPermission, id, allowed) {
 		log.Printf("permission %s: resolved (allowed=%v)", id, allowed)
 	}
 }
 
-// ResolveAsk delivers the user's answers (question ID -> chosen option value
-// or typed text) to a blocked system-ask form. The envelope is built BEFORE
-// delivery so a marshal failure can never strand the tool goroutine on an
-// undeliverable result.
 func ResolveAsk(id string, answers map[string]string) {
 	out := askSuccessEnvelope(answers)
 	if deliverPromptResult(PromptAsk, id, out) {
@@ -142,15 +139,12 @@ func ResolveAsk(id string, answers map[string]string) {
 	}
 }
 
-// CancelAsk unblocks a pending system-ask as cancelled. Called when the user
-// dismisses the form or the surrounding run is aborted.
 func CancelAsk(id string) {
 	if deliverPromptResult(PromptAsk, id, askCancelledEnvelope()) {
 		log.Printf("system-ask: request %s cancelled", id)
 	}
 }
 
-// ---------------------------------------------------------------------------
 // Result envelopes (ask kind): the exact JSON strings the tool layer hands to
 // the model. Kept in one place so every UI backend produces identical output.
 
@@ -169,3 +163,4 @@ func askSuccessEnvelope(answers map[string]string) string {
 func askCancelledEnvelope() string {
 	return `{"status":"cancelled"}`
 }
+

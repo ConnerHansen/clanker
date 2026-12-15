@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"clankerv2/agent/tools"
 	"clankerv2/data"
 	"encoding/json"
 	"fmt"
@@ -16,7 +17,8 @@ import (
 // Validation stays here (the question schema is ask-specific); the emit, the
 // block, and the resolve/cancel exits all run through the shared prompt
 // registry (prompts.go), the same mechanism permission requests use.
-func AskUser(channel chan any, rawQuestions []any) string {
+func AskUser(channel chan any, spec tools.AskUserSpec) string {
+	rawQuestions := spec.Questions
 	if len(rawQuestions) == 0 {
 		return askErrorJSON("questions must be a non-empty array")
 	}
@@ -90,16 +92,12 @@ func AskUser(channel chan any, rawQuestions []any) string {
 		})
 	}
 
-	if promptPendingCount(PromptAsk) > 0 {
-		return askErrorJSON("another system-ask form is already waiting for a response")
-	}
-
 	id := nextPromptID(PromptAsk)
 
 	log.Printf("system-ask: presenting %d question(s) as %s", len(questions), id)
 
 	// Emit + block on the shared registry until the UI resolves or cancels.
-	resultCh := presentPrompt(PromptAsk, id, channel, data.AskUserRequest{ID: id, Questions: questions})
+	resultCh := presentPrompt(PromptAsk, id, spec.AgentID, channel, data.AskUserRequest{ID: id, Questions: questions, AgentID: spec.AgentID})
 	raw := <-resultCh
 	respondState(channel, "executing")
 	result, _ := raw.(string)

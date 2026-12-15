@@ -363,30 +363,32 @@ func SetSubagents(subagents map[string]data.SubagentProfile) {
 // from action: create=info, delete=danger, else warning. viewport carries the
 // optional display payload (diff or assembled command); nil prompts with no
 // content pane.
-func RequestPermission(channel chan any, tool, path, action, prompt string, viewport *data.PermissionViewport) string {
+func RequestPermission(channel chan any, spec tools.PermissionRequestSpec) string {
 	id := nextPromptID(PromptPermission)
 
 	level := "warning"
-	switch action {
+	switch spec.Action {
 	case "create":
 		level = "info"
 	case "delete":
 		level = "danger"
 	}
 
+	prompt := spec.Prompt
 	if prompt == "" {
-		prompt = fmt.Sprintf("%s %s", strings.ToUpper(action)+":", path)
+		prompt = fmt.Sprintf("%s %s", strings.ToUpper(spec.Action)+":", spec.Path)
 	}
 
-	resultCh := presentPrompt(PromptPermission, id, channel, data.PermissionRequest{
+	resultCh := presentPrompt(PromptPermission, id, spec.AgentID, channel, data.PermissionRequest{
 		ID:        id,
-		Tool:      tool,
-		Path:      path,
-		Action:    action,
+		Tool:      spec.Tool,
+		Path:      spec.Path,
+		Action:    spec.Action,
 		Prompt:    prompt,
 		Level:     level,
-		Viewport:  viewport,
+		Viewport:  spec.Viewport,
 		Timestamp: time.Now(),
+		AgentID:   spec.AgentID,
 	})
 
 	allowed, _ := (<-resultCh).(bool)

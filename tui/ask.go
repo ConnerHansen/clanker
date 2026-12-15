@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 // askPhase tracks which stage of the system-ask form is active.
@@ -272,17 +273,55 @@ func (a *AskState) collectAnswers() map[string]string {
 	return answers
 }
 
+
+// activeAskState returns the ask entry currently on the queue head, if any.
+func (m *Model) activeAskState() *AskState {
+	e := m.promptQueue.head()
+	if e == nil || e.kind != entryAsk {
+		return nil
+	}
+	return e.ask
+}
+
 func (m *Model) handleAskRequest(req data.AskUserRequest) {
-	m.askState = newAskState(req)
-	m.listMode = listModeAsk
-	m.components.input.Blur()
-	if m.components.askTextInputReady && m.components.width > 0 {
-		m.components.askTextInput.SetWidth(askInputWidth(m.components.width, m.askState.fields[m.askState.active].isMulti))
+	m.promptQueue.pushAsk(req)
+	if m.promptQueue.len() == 1 {
+		m.enterHeadOverlay()
 	}
-	if f := &m.askState.fields[m.askState.active]; f.editing {
-		m.setAskTextEditing(f, true)
+}
+
+// enterHeadOverlay shows the current head entry: switches listMode and focuses
+// the shared ask input when the head is an ask.
+func (m *Model) enterHeadOverlay() {
+	e := m.promptQueue.head()
+	if e == nil {
+		m.listMode = listModeNone
+		return
 	}
-	m.state.state = stateWaiting
+	switch e.kind {
+	case entryPermission:
+		m.listMode = listModePermission
+		m.state.state = stateWaiting
+		// Alt viewport for content-bearing payloads.
+		if e.perm.Viewport != nil && e.perm.Viewport.Content != "" {
+			m.components.activeViewport = &m.components.permissionViewport
+			content := lipgloss.JoinVertical(lipgloss.Top,
+				styleDiffHeader.Render(permissionViewportTitle(e.perm)),
+				styleResponse.Render(e.perm.Viewport.Content),
+			)
+			m.components.permissionViewport.SetContent(content)
+		}
+	case entryAsk:
+		m.listMode = listModeAsk
+		m.components.input.Blur()
+		if m.components.askTextInputReady && m.components.width > 0 {
+			m.components.askTextInput.SetWidth(askInputWidth(m.components.width, e.ask.fields[e.ask.active].isMulti))
+		}
+		if f := &e.ask.fields[e.ask.active]; f.editing {
+			m.setAskTextEditing(f, true)
+		}
+		m.state.state = stateWaiting
+	}
 }
 
 // closeAsk tears down the ask UI and restores normal input. The agent emits its
@@ -292,16 +331,18 @@ func (m *Model) closeAsk() {
 	if m.components.askTextInputReady {
 		m.components.askTextInput.Blur()
 	}
-	m.askState = nil
+	m.promptQueue.popHead()
 	m.listMode = listModeNone
 	m.restoreOverlaySource()
 	m.components.input.Focus()
+	// Next queued prompt becomes visible.
+	m.enterHeadOverlay()
 }
 
 // cancelAsk resolves the blocked agent goroutine as cancelled, then closes.
 func (m *Model) cancelAsk() {
-	if m.askState != nil {
-		agent.CancelAsk(m.askState.request.ID)
+	if a := m.activeAskState(); a != nil {
+		agent.CancelAsk(a.request.ID)
 	}
 	m.closeAsk()
 }
@@ -331,7 +372,7 @@ func (m *Model) setAskTextEditing(f *askQuestionState, on bool) {
 
 // processAsk handles keys (and paste) while a system-ask form is active.
 func (m *Model) processAsk(msg tea.Msg) (tea.Model, tea.Cmd) {
-	a := m.askState
+	a := m.activeAskState()
 	if a == nil {
 		return m, nil
 	}
@@ -368,7 +409,7 @@ func (m *Model) processAsk(msg tea.Msg) (tea.Model, tea.Cmd) {
 // multi-select field, typing auto-selects the free-form row (it behaves like
 // a checked option until enter toggles it back off).
 func (m *Model) processAskText(msg tea.Msg) (tea.Model, tea.Cmd) {
-	f := &m.askState.fields[m.askState.active]
+	f := &m.activeAskState().fields[m.activeAskState().active]
 	if !f.editing || !m.components.askTextInputReady {
 		return m, nil
 	}
@@ -418,7 +459,7 @@ func (m *Model) leaveField(f *askQuestionState) {
 // unfocused and drop typed keys. For option fields, a cursor sitting on the
 // free-form row re-focuses the input.
 func (m *Model) focusActiveField() {
-	f := &m.askState.fields[m.askState.active]
+	f := &m.activeAskState().fields[m.activeAskState().active]
 	if f.q.Type == "free-response" {
 		f.editing = true
 		m.setAskTextEditing(f, true)
@@ -436,7 +477,7 @@ func (m *Model) focusActiveField() {
 // advanceFromField commits the current field and moves to the next question (or
 // the confirm phase on the last one), then focuses the successor as needed.
 func (m *Model) advanceFromField(f *askQuestionState) {
-	a := m.askState
+	a := m.activeAskState()
 	m.leaveField(f)
 	if a.active < len(a.fields)-1 {
 		a.active++
@@ -447,7 +488,7 @@ func (m *Model) advanceFromField(f *askQuestionState) {
 }
 
 func (m *Model) processAskAnswers(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	a := m.askState
+	a := m.activeAskState()
 	f := &a.fields[a.active]
 
 	// Navigation between questions (one question is shown at a time). Text stays
@@ -560,7 +601,7 @@ func (m *Model) processAskAnswers(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) processAskConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	a := m.askState
+	a := m.activeAskState()
 
 	switch msg.String() {
 	case "up", "down", "k":
@@ -587,7 +628,7 @@ func (m *Model) processAskConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) submitAsk() {
-	a := m.askState
+	a := m.activeAskState()
 	if a.fields[a.active].editing && m.components.askTextInputReady {
 		a.fields[a.active].text = m.components.askTextInput.Value()
 	}

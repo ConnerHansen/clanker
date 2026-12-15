@@ -84,11 +84,11 @@ func askRow(isMulti, picked, isCursor bool, label string) string {
 // Only one question is displayed at a time; tab/shift+tab move between them,
 // so even long forms never need scrolling.
 func (m *Model) renderAskForm() string {
-	if m.askState.phase == askPhaseConfirm {
+	if m.activeAskState().phase == askPhaseConfirm {
 		return m.renderAskConfirm()
 	}
 
-	a := m.askState
+	a := m.activeAskState()
 	num := fmt.Sprintf("Agent Information Request %d/%d", a.active+1, len(a.fields))
 	f := &a.fields[a.active]
 
@@ -263,7 +263,7 @@ func (f *askQuestionState) windowedPositions() (positions []int, hidden int) {
 
 // askHintFor builds the footer hint line for the active question.
 func (m *Model) askHintFor(f askQuestionState) string {
-	isLast := m.askState.active == len(m.askState.fields)-1
+	isLast := m.activeAskState().active == len(m.activeAskState().fields)-1
 	var parts []string
 
 	switch {
@@ -297,7 +297,7 @@ func (m *Model) askHintFor(f askQuestionState) string {
 
 // renderAskConfirm shows the assembled answers plus the yes/no prompt.
 func (m *Model) renderAskConfirm() string {
-	a := m.askState
+	a := m.activeAskState()
 
 	lines := []string{
 		styleAskHeader.Render(fmt.Sprintf("Agent Information Request - Confirm %d Answers", len(a.fields))),

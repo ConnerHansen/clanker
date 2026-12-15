@@ -78,7 +78,7 @@ func TestAskMultiFreeFormToggle(t *testing.T) {
 	m := &nm
 	m.handleResize(tea.WindowSizeMsg{Width: 100, Height: 30})
 	m.handleAskRequest(multiFreeRequest())
-	f := &m.askState.fields[0]
+	f := &m.activeAskState().fields[0]
 
 	// Navigate from option 0 to the free-form row.
 	pressKey(m, tea.KeyPressMsg{Code: tea.KeyDown})
@@ -98,8 +98,8 @@ func TestAskMultiFreeFormToggle(t *testing.T) {
 
 	// Enter on a checked row deselects it and STAYS (no advance).
 	pressKey(m, tea.KeyPressMsg{Code: tea.KeyEnter})
-	if m.askState.phase != askPhaseAnswers {
-		t.Fatalf("enter must not advance from the free-form row, phase=%d", m.askState.phase)
+	if m.activeAskState().phase != askPhaseAnswers {
+		t.Fatalf("enter must not advance from the free-form row, phase=%d", m.activeAskState().phase)
 	}
 	if _, on := f.picked[freeFormIndex]; on {
 		t.Fatalf("enter should deselect the free-form row: %v", f.picked)
@@ -113,8 +113,8 @@ func TestAskMultiFreeFormToggle(t *testing.T) {
 
 	// Tab advances to the confirm phase.
 	pressKey(m, tea.KeyPressMsg{Code: tea.KeyTab})
-	if m.askState.phase != askPhaseConfirm {
-		t.Fatalf("tab from a multi-select should reach confirm, phase=%d", m.askState.phase)
+	if m.activeAskState().phase != askPhaseConfirm {
+		t.Fatalf("tab from a multi-select should reach confirm, phase=%d", m.activeAskState().phase)
 	}
 
 	m.closeAsk()
@@ -127,15 +127,15 @@ func TestAskMultiFreeFormToggleOffKeepsCursor(t *testing.T) {
 	m := &nm
 	m.handleResize(tea.WindowSizeMsg{Width: 100, Height: 30})
 	m.handleAskRequest(multiFreeRequest())
-	f := &m.askState.fields[0]
+	f := &m.activeAskState().fields[0]
 
 	pressKey(m, tea.KeyPressMsg{Code: tea.KeyDown})
 	pressKey(m, tea.KeyPressMsg{Code: tea.KeyDown})
 
 	// Enter on the unselected (empty) row selects it and does NOT advance.
 	pressKey(m, tea.KeyPressMsg{Code: tea.KeyEnter})
-	if m.askState.phase != askPhaseAnswers {
-		t.Fatalf("enter on empty free-form row should not advance, phase=%d", m.askState.phase)
+	if m.activeAskState().phase != askPhaseAnswers {
+		t.Fatalf("enter on empty free-form row should not advance, phase=%d", m.activeAskState().phase)
 	}
 	if !f.picked[freeFormIndex] {
 		t.Fatalf("enter should select the free-form row: %v", f.picked)
@@ -187,7 +187,7 @@ func TestAskFreeTextPerFieldAndCollect(t *testing.T) {
 	m := &nm
 	m.handleResize(tea.WindowSizeMsg{Width: 100, Height: 30})
 	m.handleAskRequest(multiThreeRequest())
-	a := m.askState
+	a := m.activeAskState()
 
 	// Field 1 (multi): land on the free-form row and type.
 	pressKey(m, tea.KeyPressMsg{Code: tea.KeyDown})
@@ -282,7 +282,7 @@ func TestAskMultiFreeFormRenderBox(t *testing.T) {
 	m := &nm
 	m.handleResize(tea.WindowSizeMsg{Width: 100, Height: 30})
 	m.handleAskRequest(multiFreeRequest())
-	f := &m.askState.fields[0]
+	f := &m.activeAskState().fields[0]
 
 	// Cursor on the free-form row, unselected: empty box + prompt label.
 	f.cursor = 2 // freeFormIndex position
@@ -372,7 +372,7 @@ func TestAskSingleFreeFormCheckedRow(t *testing.T) {
 	m := &nm
 	m.handleResize(tea.WindowSizeMsg{Width: 100, Height: 30})
 	m.handleAskRequest(singleFreeRequest())
-	f := &m.askState.fields[0]
+	f := &m.activeAskState().fields[0]
 
 	// Cursor on the free-form row (two options below) with nothing committed:
 	// no check mark.
@@ -391,8 +391,8 @@ func TestAskSingleFreeFormCheckedRow(t *testing.T) {
 		pressKey(m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	pressKey(m, tea.KeyPressMsg{Code: tea.KeyEnter})
-	if m.askState.phase != askPhaseConfirm {
-		t.Fatalf("enter on the free-form row should reach confirm, phase=%d", m.askState.phase)
+	if m.activeAskState().phase != askPhaseConfirm {
+		t.Fatalf("enter on the free-form row should reach confirm, phase=%d", m.activeAskState().phase)
 	}
 	if got := f.currentAnswer(); got != "custom" {
 		t.Fatalf("confirm display: got %q, want custom", got)
@@ -417,13 +417,13 @@ func TestAskSingleFreeFormCheckedRow(t *testing.T) {
 		t.Fatalf("up should land on option 0, row=%d", f.rowAt(f.cursor))
 	}
 	pressKey(m, tea.KeyPressMsg{Code: tea.KeyEnter}) // pick option a -> confirm
-	if m.askState.phase != askPhaseConfirm || !f.picked[0] {
+	if m.activeAskState().phase != askPhaseConfirm || !f.picked[0] {
 		t.Fatalf("enter on option 0 should pick it and reach confirm: picked=%v", f.picked)
 	}
 	if f.freeCommitted {
 		t.Fatal("picking an option must clear the free-form commit")
 	}
-	if got := m.askState.collectAnswers()["q"]; got != "a" {
+	if got := m.activeAskState().collectAnswers()["q"]; got != "a" {
 		t.Fatalf("the pick must supersede the committed text: got %q, want a", got)
 	}
 	if got := f.currentAnswer(); got != "a" {
@@ -453,7 +453,7 @@ func TestAskSingleFreeFormInlineAlignment(t *testing.T) {
 	m := &nm
 	m.handleResize(tea.WindowSizeMsg{Width: termW, Height: 30})
 	m.handleAskRequest(singleFreeRequest())
-	f := &m.askState.fields[0]
+	f := &m.activeAskState().fields[0]
 
 	pressKey(m, tea.KeyPressMsg{Code: tea.KeyDown}) // option b
 	pressKey(m, tea.KeyPressMsg{Code: tea.KeyDown}) // free row (inline)
@@ -462,7 +462,7 @@ func TestAskSingleFreeFormInlineAlignment(t *testing.T) {
 	// Uncommitted: marker slot is 1 col; placeholder/input start at the same
 	// column as the static gray label (which sits with the option labels).
 	uncommittedPrefix := "  " + selectedPrefix + " "
-	if got, want := m.askState.inputColOffset, 2+runewidth.StringWidth(uncommittedPrefix); got != want {
+	if got, want := m.activeAskState().inputColOffset, 2+runewidth.StringWidth(uncommittedPrefix); got != want {
 		t.Fatalf("uncommitted input offset: got %d, want %d", got, want)
 	}
 	inlineRow := ""
@@ -503,7 +503,7 @@ func TestAskSingleFreeFormInlineAlignment(t *testing.T) {
 		t.Fatalf("back should land editing on the free row: cursor=%d editing=%v", f.cursor, f.editing)
 	}
 	committedPrefix := "  " + selectedPrefix + " " + checkPrefix + " "
-	if got, want := m.askState.inputColOffset, 2+runewidth.StringWidth(committedPrefix); got != want {
+	if got, want := m.activeAskState().inputColOffset, 2+runewidth.StringWidth(committedPrefix); got != want {
 		t.Fatalf("committed input offset: got %d, want %d", got, want)
 	}
 

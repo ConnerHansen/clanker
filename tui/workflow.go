@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"clankerv2/agent"
+	"clankerv2/agent/tools"
 	"clankerv2/data"
 	"clankerv2/workflow"
 
@@ -378,11 +379,13 @@ type tuiWorkflowResolver struct {
 func (r *tuiWorkflowResolver) Permission(_ context.Context, req workflow.PermissionRequest) (bool, error) {
 	result := agent.RequestPermission(
 		r.model.ResponseChan,
-		"workflow",
-		"",
-		"execute",
-		req.Prompt,
-		mapViewport(req.Viewport),
+		tools.PermissionRequestSpec{
+			AgentID:  "main",
+			Tool:     "workflow",
+			Action:   "execute",
+			Prompt:   req.Prompt,
+			Viewport: mapViewport(req.Viewport),
+		},
 	)
 	return strings.HasPrefix(result, "Operation approved"), nil
 }
@@ -411,7 +414,7 @@ func (r *tuiWorkflowResolver) Ask(_ context.Context, req workflow.AskRequest) (*
 		raw["allow_free_form"] = q.AllowFreeForm
 		rawQuestions = append(rawQuestions, raw)
 	}
-	result := agent.AskUser(r.model.ResponseChan, rawQuestions)
+	result := agent.AskUser(r.model.ResponseChan, tools.AskUserSpec{AgentID: "main", Questions: rawQuestions})
 
 	// Parse the JSON envelope: success / cancelled / error.
 	var env struct {

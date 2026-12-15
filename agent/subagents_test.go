@@ -616,3 +616,54 @@ func TestSkipAheadDispatch(t *testing.T) {
 	})
 	resetSubagentRegistry()
 }
+
+// TestKillRunningSubagentUnblocksPrompt parked on a permission prompt:
+// killing the agent resolves the pending prompt (deny) and the run unwinds.
+func TestKillRunningSubagentUnblocksPrompt(t *testing.T) {
+	cfg := &data.AppConfig{
+		Models: []data.ModelConfig{modelCfg("m1", "openai", "http://a")},
+		System: &data.SystemSettings{SubagentMaxUnmanaged: 2},
+	}
+	setTestAppConfig(t, cfg)
+	resetSubagentRegistry()
+	prevRun := subagentRunFn
+	defer func() { subagentRunFn = prevRun }()
+
+	parked := make(chan struct{})
+	subagentRunFn = func(info *SubagentInfo) {
+		// Park the run on a live permission prompt owned by this subagent;
+		// complete once the registry resolves it (kill path).
+		ch := make(chan any, 4)
+		result := make(chan struct{})
+		go func() {
+			close(parked)
+			res := presentPrompt(PromptPermission, "perm-kill", info.ID, ch, "payload")
+			<-res
+			close(result)
+		}()
+		// Drain the channel (state + payload) so presentPrompt never blocks.
+		for i := 0; i < 2; i++ {
+			<-ch
+		}
+		<-result
+		subagentsMu.Lock(); kill := info.killRequested; subagentsMu.Unlock()
+		completeSubagent(info, classifySubagentStatus(kill, nil, nil), "", "done")
+	}
+
+	id, _, _ := SpawnSubagent("main", "m1", map[string]any{"task": "x"})
+	<-parked
+
+	if !KillSubagent(id) {
+		t.Fatal("kill of running subagent should succeed")
+	}
+	if !waitFor(t, 2*time.Second, func() bool {
+		subagentsMu.Lock(); defer subagentsMu.Unlock()
+		return subagentInfos[id].Status == StatusKilled
+	}) {
+		subagentsMu.Lock()
+		st := subagentInfos[id].Status
+		subagentsMu.Unlock()
+		t.Fatalf("status = %s, want killed", st)
+	}
+	resetSubagentRegistry()
+}

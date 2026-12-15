@@ -35,7 +35,7 @@ func handleWrite(ctx *HandlerCtx, name string) structs.ToolCallResult {
 		vp = &data.PermissionViewport{Kind: "diff", Content: diff}
 	}
 
-	permissionResult := ctx.requestPermission(ctx.channel, "system-write", path, action, writePrompt, vp)
+	permissionResult := ctx.requestPermission(ctx.channel, PermissionRequestSpec{AgentID: agentIDOf(ctx), Tool: "system-write", Path: path, Action: action, Prompt: writePrompt, Viewport: vp})
 	if strings.Contains(permissionResult, "denied") {
 		return structs.ToolCallResult{Success: false, Result: map[string]any{"result": permissionResult}}
 	}
