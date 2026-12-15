@@ -57,9 +57,9 @@ func TestAskFormRenderNoWrapHeader(t *testing.T) {
 			t.Fatalf("termW=%d: input width %d, want %d", termW, got, askInputWidth(termW, false))
 		}
 
-		for qidx := range m.askState.fields {
-			m.askState.active = qidx
-			f := &m.askState.fields[m.askState.active]
+		for qidx := range m.activeAskState().fields {
+			m.activeAskState().active = qidx
+			f := &m.activeAskState().fields[m.activeAskState().active]
 			if f.editing && m.components.askTextInputReady {
 				m.setAskTextEditing(f, true)
 			}
@@ -104,7 +104,7 @@ func TestAskFormRenderNoWrapHeader(t *testing.T) {
 			}
 		}
 
-		m.askState.enterConfirm()
+		m.activeAskState().enterConfirm()
 		conf := m.renderAskConfirm()
 		// The confirm header is wider than a 40-col box, so at narrow widths
 		// lipgloss wraps it into consecutive lines; both fragments must appear.

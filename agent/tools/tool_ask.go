@@ -23,7 +23,7 @@ func handleAsk(ctx *HandlerCtx, name string) structs.ToolCallResult {
 	}
 
 	// Blocks here until the UI resolves or cancels the form.
-	resultStr := ctx.askUser(ctx.channel, questionArr)
+	resultStr := ctx.askUser(ctx.channel, AskUserSpec{AgentID: agentIDOf(ctx), Questions: questionArr})
 
 	var envelope map[string]any
 	if err := json.Unmarshal([]byte(resultStr), &envelope); err != nil {

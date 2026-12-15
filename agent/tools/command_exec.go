@@ -45,9 +45,13 @@ func runCommandArgs(ctx *HandlerCtx, name string) structs.ToolCallResult {
 		cmd := commandDisplay(run.Command, run.Params)
 		// The assembled command goes to the content pane (it can be very long),
 		// not the prompt label: the label stays short and descriptive.
-		permResult := ctx.requestPermission(ctx.channel, name, "", "execute",
-			name+" requests permission to run a command",
-			&data.PermissionViewport{Kind: "script", Title: name + " command", Content: cmd})
+		permResult := ctx.requestPermission(ctx.channel, PermissionRequestSpec{
+			AgentID:  agentIDOf(ctx),
+			Tool:     name,
+			Action:   "execute",
+			Prompt:   name + " requests permission to run a command",
+			Viewport: &data.PermissionViewport{Kind: "script", Title: name + " command", Content: cmd},
+		})
 		if strings.Contains(permResult, "denied") {
 			return structs.ToolCallResult{Success: false, Result: map[string]any{"result": permResult}}
 		}

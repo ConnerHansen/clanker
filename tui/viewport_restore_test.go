@@ -19,6 +19,7 @@ func NewTestModel(height int, lines []string) Model {
 	input := textarea.New()
 	input.Focus() // processPermission's approval path re-focuses the input
 	model := Model{
+		promptQueue: newPromptQueue(),
 		state: &State{
 			history: []ChatMessage{}, // no history mutation in these tests
 		},

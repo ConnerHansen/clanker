@@ -39,7 +39,7 @@ func handleDelete(ctx *HandlerCtx, name string) structs.ToolCallResult {
 		vp = &data.PermissionViewport{Kind: "diff", Content: diff}
 	}
 
-	permissionResult := ctx.requestPermission(ctx.channel, "system-delete", path, "delete", "Delete file: "+path, vp)
+	permissionResult := ctx.requestPermission(ctx.channel, PermissionRequestSpec{AgentID: agentIDOf(ctx), Tool: "system-delete", Path: path, Action: "delete", Prompt: "Delete file: " + path, Viewport: vp})
 	if strings.Contains(permissionResult, "denied") {
 		return structs.ToolCallResult{Success: false, Result: map[string]any{"result": permissionResult}}
 	}

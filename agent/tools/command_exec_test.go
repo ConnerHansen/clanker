@@ -379,7 +379,7 @@ func TestUnflaggedCommandToolSkipsPermission(t *testing.T) {
 	withPermissionGated(t, map[string]bool{"custom-go": false})
 
 	prompted := false
-	req := func(channel chan any, tool, path, action, prompt string, viewport *data.PermissionViewport) string {
+	req := func(channel chan any, spec PermissionRequestSpec) string {
 		prompted = true
 		return "Operation approved by the user"
 	}
@@ -448,7 +448,7 @@ func TestConsolidatedCommandToolsRouteThroughDefault(t *testing.T) {
 	// Unflagged: no prompt at all.
 	withPermissionGated(t, nil)
 	prompted := false
-	req := func(channel chan any, tool, path, action, prompt string, viewport *data.PermissionViewport) string {
+	req := func(channel chan any, spec PermissionRequestSpec) string {
 		prompted = true
 		return "Operation approved by the user"
 	}

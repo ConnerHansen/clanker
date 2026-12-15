@@ -132,7 +132,7 @@ func TestHandleRegisterPlanNoRuntime(t *testing.T) {
 			"prompt":  "pick an option",
 			"options": []any{map[string]any{"label": "alpha", "value": "a"}},
 		},
-	}}, nil, func(chan any, []any) string {
+	}}, nil, func(_ chan any, spec AskUserSpec) string {
 		return `{"status":"success","answers":{"q1":"a"}}`
 	})
 	if !res.Success {
@@ -177,8 +177,8 @@ type permCapture struct {
 }
 
 func (c *permCapture) fn(allowed bool) PermissionRequester {
-	return func(channel chan any, tool, path, action, prompt string, viewport *data.PermissionViewport) string {
-		*c = permCapture{tool: tool, path: path, action: action, prompt: prompt, viewport: viewport}
+	return func(channel chan any, spec PermissionRequestSpec) string {
+		*c = permCapture{tool: spec.Tool, path: spec.Path, action: spec.Action, prompt: spec.Prompt, viewport: spec.Viewport}
 		if allowed {
 			return "Operation approved by the user"
 		}

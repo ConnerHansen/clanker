@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"clankerv2/agent/tools"
 	"clankerv2/data"
 )
 
@@ -16,7 +17,7 @@ func askRoundTrip(t *testing.T, q map[string]any) (data.AskUserRequest, string) 
 	// Buffer 2: presentPrompt emits StateMsg(waiting) + payload before blocking.
 	ch := make(chan any, 2)
 	resolved := make(chan string, 1)
-	go func() { resolved <- AskUser(ch, []any{q}) }()
+	go func() { resolved <- AskUser(ch, tools.AskUserSpec{Questions: []any{q}}) }()
 
 	var ev any
 	for {

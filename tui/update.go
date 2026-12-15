@@ -106,24 +106,10 @@ func (m Model) handleAgentMessage(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Stamped (subagent) requests flow through the same overlay as the main
 		// agent's; the prompt labels which subagent is asking (see
 		// renderPermissionPrompt).
-		m.permissionPrompt = &v
-
-		// Only requests WITH a content payload open the alt viewport (diff /
-		// assembled command). A bare label-only request keeps the main viewport
-		// active — no full-screen swap for nothing to show.
-		if v.Viewport != nil && v.Viewport.Content != "" {
-			m.components.activeViewport = &m.components.permissionViewport
-
-			content := lipgloss.JoinVertical(lipgloss.Top,
-				styleDiffHeader.Render(permissionViewportTitle(&v)),
-				styleResponse.Render(v.Viewport.Content),
-			)
-
-			m.components.permissionViewport.SetContent(content)
+		m.promptQueue.pushPermission(v)
+		if m.promptQueue.len() == 1 {
+			m.enterHeadOverlay()
 		}
-
-		m.listMode = listModePermission
-		m.permissionSelectedIndex = 0
 		m.state.state = stateWaiting
 
 	case data.AskUserRequest:
@@ -379,8 +365,8 @@ func (m Model) handleResize(msg tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
 	m.components.input.SetWidth(msg.Width - 2)
 	if m.components.askTextInputReady {
 		isMulti := false
-		if m.askState != nil && len(m.askState.fields) > 0 {
-			isMulti = m.askState.fields[m.askState.active].isMulti
+		if a := m.activeAskState(); a != nil && len(a.fields) > 0 {
+			isMulti = a.fields[a.active].isMulti
 		}
 		m.components.askTextInput.SetWidth(askInputWidth(msg.Width, isMulti))
 	}

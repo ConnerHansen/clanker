@@ -14,7 +14,7 @@ func promptPresent(t *testing.T, kind PromptKind, id string) (chan any, <-chan a
 	ch := make(chan any, 2)
 	resultCh := make(chan (<-chan any), 1)
 	go func() {
-		resultCh <- presentPrompt(kind, id, ch, "payload")
+		resultCh <- presentPrompt(kind, id, "", ch, "payload")
 	}()
 	entry := <-resultCh
 
@@ -63,7 +63,7 @@ func TestPromptFirstResponseWins(t *testing.T) {
 	dupUI := make(chan any, 8)
 	dupResult := make(chan (<-chan any), 1)
 	go func() {
-		dupResult <- presentPrompt(PromptPermission, "perm-101", dupUI, "dup")
+		dupResult <- presentPrompt(PromptPermission, "perm-101", "", dupUI, "dup")
 	}()
 	select {
 	case ev := <-dupUI:
@@ -76,5 +76,34 @@ func TestPromptFirstResponseWins(t *testing.T) {
 	ResolvePermission("perm-101", true)
 	if got := <-resultCh; got != true {
 		t.Fatalf("live prompt must stay resolvable after a duplicate attempt: got %v", got)
+	}
+}
+
+// TestPromptQueueMultipleAgentsLocksTheQueueContract: two prompts pending
+// simultaneously (e.g. main + a subagent) both resolve independently and in
+// first-come order — the registry never clobbers one with the other.
+func TestPromptQueueMultipleAgents(t *testing.T) {
+	_, res1 := promptPresent(t, PromptPermission, "perm-200")
+	// Second prompt at the same time, different agent.
+	ch := make(chan any, 2)
+	resultCh2 := make(chan (<-chan any), 1)
+	go func() {
+		resultCh2 <- presentPrompt(PromptAsk, "ask-200", "sub-1", ch, "payload-2")
+	}()
+	// Drain first prompt's state events until payload arrives.
+	for {
+		ev := <-ch
+		if _, isState := ev.(data.StateMsg); !isState {
+			break
+		}
+	}
+	entry2 := <-resultCh2
+	ResolvePermission("perm-200", true)
+	if got := <-res1; got != true {
+		t.Fatalf("first pending prompt should resolve: got %v", got)
+	}
+	ResolveAsk("ask-200", map[string]string{"q": "a"})
+	if got := <-entry2; got != askSuccessEnvelope(map[string]string{"q": "a"}) {
+		t.Fatalf("second pending prompt should resolve: got %v", got)
 	}
 }

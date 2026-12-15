@@ -2,16 +2,31 @@ package tools
 
 import "clankerv2/data"
 
+// PermissionRequestSpec carries everything a permission prompt needs. Level
+// (info/warning/danger) derives from Action inside the agent layer.
+type PermissionRequestSpec struct {
+	AgentID  string // owning run, e.g. "main" or "sub-3"; used by subagent kill to auto-resolve
+	Tool     string
+	Path     string
+	Action   string // "create" | "overwrite" | "update" | "delete" | "execute"
+	Prompt   string // human-readable panel header (e.g. "Delete file: x.go")
+	Viewport *data.PermissionViewport // nil = no content pane
+}
+
 // PermissionRequester handles a user permission request during tool execution.
-// prompt is the human-readable panel header (e.g. "Delete file: x.go");
-// level/coloration derives from action. viewport is the optional payload for
-// the UI's content pane (a diff or an assembled command); nil means no content
-// pane — the UI prompts without opening its alt viewport.
-type PermissionRequester func(channel chan any, tool, path, action, prompt string, viewport *data.PermissionViewport) string
+// The returned string is the LLM-facing message ("Operation approved" /
+// "Permission denied").
+type PermissionRequester func(channel chan any, spec PermissionRequestSpec) string
+
+// AskUserSpec carries everything a system-ask form needs.
+type AskUserSpec struct {
+	AgentID   string // owning run, e.g. "main" or "sub-3"
+	Questions []any  // raw question payloads (schema validated in the agent layer)
+}
 
 // AskUserRequester backs system-ask: present questions and block until answered or
 // cancelled. Implemented by the agent package (tools can't import it without a cycle).
-type AskUserRequester func(channel chan any, questions []any) string
+type AskUserRequester func(channel chan any, spec AskUserSpec) string
 
 // ToolRuntime is the subset of the OWNING runtime tool execution needs: its run ID,
 // model (for subagent inheritance), and plan recording. Injected per call so

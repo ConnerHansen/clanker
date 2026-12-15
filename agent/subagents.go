@@ -730,6 +730,18 @@ func KillSubagent(id string) bool {
 		info.killRequested = true
 		cancel := info.Cancel
 		subagentsMu.Unlock()
+		// Unblock the run if it is parked on a permission/ask prompt: deny
+		// permissions, cancel asks, then cancel the context. The turn loop
+		// wakes on the prompt resolve (and on ctx cancel) and unwinds.
+		resolveAgentPrompts(id, func(kind PromptKind) (any, bool) {
+			switch kind {
+			case PromptPermission:
+				return false, true
+			case PromptAsk:
+				return askCancelledEnvelope(), true
+			}
+			return nil, false
+		})
 		if cancel != nil {
 			cancel()
 		}

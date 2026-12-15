@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"clankerv2/agent/tools"
 	"clankerv2/data"
 )
 
@@ -17,7 +18,7 @@ func permRoundTrip(t *testing.T, tool, path, action, prompt string, viewport *da
 	// Buffer 2: RequestPermission emits StateMsg(waiting) + payload before blocking.
 	ch := make(chan any, 2)
 	done := make(chan string, 1)
-	go func() { done <- RequestPermission(ch, tool, path, action, prompt, viewport) }()
+	go func() { done <- RequestPermission(ch, tools.PermissionRequestSpec{Tool: tool, Path: path, Action: action, Prompt: prompt, Viewport: viewport}) }()
 
 	var ev any
 	for {
@@ -72,7 +73,7 @@ func TestRequestPermissionLevelByAction(t *testing.T) {
 	// Denied resolves with a result the tool layer treats as rejection.
 	deniedCh := make(chan any, 2)
 	deniedDone := make(chan string, 1)
-	go func() { deniedDone <- RequestPermission(deniedCh, "system-delete", "b.txt", "delete", "Delete file: b.txt", nil) }()
+	go func() { deniedDone <- RequestPermission(deniedCh, tools.PermissionRequestSpec{Tool: "system-delete", Path: "b.txt", Action: "delete", Prompt: "Delete file: b.txt"}) }()
 	var deniedReq data.PermissionRequest
 	for {
 		ev := <-deniedCh

@@ -185,14 +185,16 @@ func (c *Components) inactiveViewports() []*viewport.Model {
 type Model struct {
 	ResponseChan chan any
 
-	program          *tea.Program
-	cancelFn         *context.CancelFunc
-	permissionPrompt *data.PermissionRequest
+	program  *tea.Program
+	cancelFn *context.CancelFunc
+
+	// promptQueue holds the pending permission/ask requests in FIFO order;
+	// the head entry is the one the overlay renders and keys act on.
+	promptQueue *pendingPromptQueue
 
 	listMode              ListMode
 	autocompleteNavActive bool
 	autocompleteItems     []list.Item
-	askState              *AskState
 
 	// envDir/envBranch are the working directory and git branch shown at the
 	// right of the status line (before the time). Fetched once at init — both
@@ -204,9 +206,8 @@ type Model struct {
 	state                   *State
 	components              *Components
 	pendingToolCalls        []pendingToolCall
-	ready                   bool
-	permissionSelectedIndex int
-	version                 string
+	ready    bool
+	version  string
 
 	// subagentView toggles the /subagents live grid over the main viewport.
 	subagentView bool
@@ -313,6 +314,7 @@ func NewModel(version string) Model {
 		ResponseChan:      responseChan,
 		listMode:          listModeNone,
 		autocompleteItems: autocompleteItems,
+		promptQueue:       newPromptQueue(),
 		pendingToolCalls:  make([]pendingToolCall, 0),
 		envDir:            data.WorkingDirectory(),
 		envBranch:         data.GitBranch(),

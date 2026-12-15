@@ -198,38 +198,42 @@ func (m *Model) restoreOverlaySource() {
 	}
 }
 func (m *Model) processPermission(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	e := m.promptQueue.head()
+	if e == nil || e.kind != entryPermission || e.perm == nil {
+		return m, nil
+	}
 	switch msg.String() {
 	case "up":
-		if m.permissionSelectedIndex == 1 {
-			m.permissionSelectedIndex = 0
+		if e.selected == 1 {
+			e.selected = 0
 		}
 		return m, nil
 	case "down":
-		if m.permissionSelectedIndex == 0 {
-			m.permissionSelectedIndex = 1
+		if e.selected == 0 {
+			e.selected = 1
 		}
 		return m, nil
 	case "enter":
-		allowed := m.permissionSelectedIndex == 0
-		agent.ResolvePermission(m.permissionPrompt.ID, allowed)
-		m.permissionPrompt = nil
-		m.listMode = listModeNone
+		allowed := e.selected == 0
+		agent.ResolvePermission(e.perm.ID, allowed)
+		m.promptQueue.popHead()
 		m.restoreOverlaySource()
 		m.components.input.Focus()
+		m.enterHeadOverlay()
 		return m, nil
 	case "y", "ctrl+y":
-		agent.ResolvePermission(m.permissionPrompt.ID, true)
-		m.permissionPrompt = nil
-		m.listMode = listModeNone
+		agent.ResolvePermission(e.perm.ID, true)
+		m.promptQueue.popHead()
 		m.restoreOverlaySource()
 		m.components.input.Focus()
+		m.enterHeadOverlay()
 		return m, nil
 	case "n", "esc":
-		agent.ResolvePermission(m.permissionPrompt.ID, false)
-		m.permissionPrompt = nil
-		m.listMode = listModeNone
+		agent.ResolvePermission(e.perm.ID, false)
+		m.promptQueue.popHead()
 		m.restoreOverlaySource()
 		m.components.input.Focus()
+		m.enterHeadOverlay()
 		return m, nil
 	}
 	return m, nil
