@@ -40,6 +40,7 @@ export interface AgentOutput {
   thinking: boolean
   data: string
   eol: boolean
+  session_id?: number
 }
 
 // ToolStartInfo mirrors data.ToolStart — a tool call that has begun executing.
@@ -47,6 +48,7 @@ export interface ToolStartInfo {
   id: string;
   name: string;
   arguments?: Record<string, any>;
+  session_id?: number;
 }
 
 // ToolCallEvent mirrors data.ToolCallSummary — a finished tool call.
@@ -61,6 +63,7 @@ export interface ToolCallEvent {
   // paramsPreview carries the one-line parameter summary (paths/counts only,
   // never content) computed server-side by agent/tools.SummarizeParams.
   paramsPreview?: string;
+  session_id?: number;
 }
 
 // CompactionEvent is emitted on "agent-compaction" when a context compaction
@@ -69,6 +72,7 @@ export interface ToolCallEvent {
 // reload). The session view appends it as a frozen user bubble.
 export interface CompactionEvent {
   message: string;
+  session_id?: number;
 }
 
 // SubagentEvent mirrors data.SubagentEvent — a lifecycle transition of one

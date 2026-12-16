@@ -110,29 +110,33 @@ func (a *App) startup(ctx context.Context) {
 					runtime.EventsEmit(ctx, "subagent-response", v)
 					continue
 				}
+				v.SessionID = agent.MainSessionID()
 				switch v.Type {
 				case "debug":
 					fmt.Print(v.Message)
 					runtime.EventsEmit(ctx, "agent-response", map[string]any{
-						"thinking": true,
-						"data":     v.Message,
-						"eol":      false,
+						"thinking":   true,
+						"data":       v.Message,
+						"eol":        false,
+						"session_id": v.SessionID,
 					})
 				case "response":
 					fmt.Print(v.Message)
 					runtime.EventsEmit(ctx, "agent-response", map[string]any{
-						"thinking": false,
-						"data":     v.Message,
-						"eol":      false,
+						"thinking":   false,
+						"data":       v.Message,
+						"eol":        false,
+						"session_id": v.SessionID,
 					})
 				case "compaction":
 					// A context compaction registered: the seed summary (the framed
 					// user message that re-seeds the session) reaches the frontend on
 					// its own event so it renders live, like it does on reload.
-					runtime.EventsEmit(ctx, "agent-compaction", map[string]any{"message": v.Message})
+					runtime.EventsEmit(ctx, "agent-compaction", map[string]any{"message": v.Message, "session_id": v.SessionID})
 				default:
 					runtime.EventsEmit(ctx, "agent-response", map[string]any{
-						"eol": true,
+						"eol":        true,
+						"session_id": v.SessionID,
 					})
 				}
 			// Tool-call lifecycle events reach the web UI on their own channels;
@@ -142,11 +146,17 @@ func (a *App) startup(ctx context.Context) {
 					runtime.EventsEmit(ctx, "subagent-tool-start", v)
 					continue
 				}
+				if v.SessionID == 0 {
+					v.SessionID = agent.MainSessionID()
+				}
 				runtime.EventsEmit(ctx, "agent-tool-start", v)
 			case data.ToolCallSummary:
 				if v.AgentID != "" {
 					runtime.EventsEmit(ctx, "subagent-tool-call", v)
 					continue
+				}
+				if v.SessionID == 0 {
+					v.SessionID = agent.MainSessionID()
 				}
 				runtime.EventsEmit(ctx, "agent-tool-call", v)
 			case data.PermissionRequest:
@@ -157,13 +167,17 @@ func (a *App) startup(ctx context.Context) {
 			// parsing/executing/waiting/idle/error); the web status bar drives
 			// off these instead of inferring state from response events.
 			case data.StateMsg:
+				if v.AgentID == "" && v.SessionID == 0 {
+					v.SessionID = agent.MainSessionID()
+				}
 				runtime.EventsEmit(ctx, "agent-state", v)
 			case data.Usage:
 				runtime.EventsEmit(ctx, "agent-usage", v)
 
 			default:
 				runtime.EventsEmit(ctx, "agent-response", map[string]any{
-					"eol": true,
+					"eol":        true,
+					"session_id": agent.MainSessionID(),
 				})
 			}
 		}

@@ -1,4 +1,4 @@
-.agent-output {
+.response-cell {
   white-space: pre-wrap;
   word-break: break-word;
   padding: 0px 40px 10px 25px;
@@ -256,7 +256,7 @@
     }
   }
 
-  /* Hover persists because controls are direct descendants of .agent-output */
+  /* Hover persists because controls are direct descendants of .response-cell */
   &:hover .response-controls {
     opacity: 1;
     pointer-events: auto;

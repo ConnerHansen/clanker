@@ -6,16 +6,21 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "devDependencies": {
     "@types/marked": "^6.0.0",
-    "marked": "^18.0.2",
+    "@types/node": "^20.19.43",
     "highlight.js": "^11.11.1",
+    "jsdom": "^22.1.0",
+    "marked": "^18.0.2",
     "monaco-editor": "^0.55.1",
     "rxjs": "^7.8.2",
     "vite": "^3.0.7",
-    "vite-tsconfig-paths": "^6.1.1"
+    "vite-tsconfig-paths": "^6.1.1",
+    "vitest": "^0.34.6"
   },
   "dependencies": {
     "@mdi/font": "^7.4.47",
