@@ -133,6 +133,10 @@ func (a *App) startup(ctx context.Context) {
 					// user message that re-seeds the session) reaches the frontend on
 					// its own event so it renders live, like it does on reload.
 					runtime.EventsEmit(ctx, "agent-compaction", map[string]any{"message": v.Message, "session_id": v.SessionID})
+				case "user":
+					// Queued user message fired at a cycle boundary; render as a
+					// user bubble (not the interjection's normal chat text).
+					runtime.EventsEmit(ctx, "agent-user-message", map[string]any{"message": v.Message, "session_id": v.SessionID})
 				default:
 					runtime.EventsEmit(ctx, "agent-response", map[string]any{
 						"eol":        true,
@@ -257,6 +261,12 @@ func (a *App) Prompt(prompt string, model string) {
 // plumbing, same as IsSummarizing.
 func (a *App) PendingInputCount() int {
 	return agent.MainRuntimePendingUserMessages()
+}
+
+// DrainPendingInput returns the queued user messages in order and empties the
+// queue (ESC refill). Never cancels the run.
+func (a *App) DrainPendingInput() []string {
+	return agent.DrainMainUserMessages()
 }
 
 func (a *App) ListAvailableModels() []string {

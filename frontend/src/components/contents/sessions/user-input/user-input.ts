@@ -1,7 +1,7 @@
 import './user-input.css';
 import { Component } from 'components/component';
 import { MarkdownViewer } from 'services/markdown-viewer';
-import { Interrupt } from '../../../../../wailsjs/go/main/App';
+import { Interrupt, DrainPendingInput, PendingInputCount } from '../../../../../wailsjs/go/main/App';
 import { requestPrompt } from '@services/app-settings';
 import { data } from '@wails/models';
 
@@ -73,7 +73,7 @@ export class UserInput implements Component {
             requestPrompt(this.content);
           }
         } else if (this.isInterruptEvent(ev)) {
-          Interrupt().then(() => console.log('interrupt')).catch(err => console.log(err));
+          this.handleEscape();
         }
       };
     }
@@ -151,5 +151,23 @@ export class UserInput implements Component {
 
   private isInterruptEvent(ev: KeyboardEvent): boolean {
     return ev.key == 'Escape';
+  }
+
+  private async handleEscape() {
+    // Hierarchy: pending interjections own ESC — drain them into the input;
+    // only when the queue is empty does ESC cancel the running loop.
+    try {
+      const count = await PendingInputCount();
+      if (count > 0) {
+        const pending = await DrainPendingInput();
+        const refill = pending.join('\n');
+        const cur = this.textContainer.innerText || '';
+        this.textContainer.innerText = cur.trim() === '' ? refill : refill + '\n' + cur;
+        return;
+      }
+    } catch (err) {
+      console.log(err);
+    }
+    Interrupt().then(() => console.log('interrupt')).catch(err => console.log(err));
   }
 }

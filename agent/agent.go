@@ -105,6 +105,12 @@ func EnqueueMainUserMessage(text string) bool {
 	return MainRuntime().EnqueueUserMessage(text)
 }
 
+// DrainMainUserMessages returns all pending user text in FIFO order and empties
+// the main runtime's queue (used by ESC to refill the input).
+func DrainMainUserMessages() []string {
+	return MainRuntime().DrainQueuedMessages()
+}
+
 // Context window tokens for the main runtime; always normalizes to a supported option.
 func GetContextSize() int {
 	return data.NormalizeContextSize(MainRuntime().ContextSize)

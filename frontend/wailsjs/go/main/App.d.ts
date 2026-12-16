@@ -12,6 +12,8 @@ export function DeletePrompt(arg1:data.Prompt):Promise<void>;
 
 export function DeleteSession(arg1:data.Session):Promise<void>;
 
+export function DrainPendingInput():Promise<Array<string>>;
+
 export function GetActiveContext():Promise<data.Context>;
 
 export function GetCurrentDirectory():Promise<string>;

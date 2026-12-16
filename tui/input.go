@@ -58,6 +58,19 @@ func (m *Model) processInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.subagentView = false
 			return m, nil
 		}
+		// Pending interjections own ESC: refill the input with them (newest
+		// first, newline-separated) and leave the running loop alone.
+		if n := agent.MainRuntimePendingUserMessages(); n > 0 {
+			pending := agent.DrainMainUserMessages()
+			refill := strings.Join(pending, "\n")
+			cur := m.components.input.Value()
+			if strings.TrimSpace(cur) == "" {
+				m.components.input.SetValue(refill)
+			} else {
+				m.components.input.SetValue(refill + "\n" + cur)
+			}
+			return m, nil
+		}
 		if m.cancelFn != nil {
 			(*m.cancelFn)()
 			m.state.state = stateIdle

@@ -22,6 +22,10 @@ export function DeleteSession(arg1) {
   return window['go']['main']['App']['DeleteSession'](arg1);
 }
 
+export function DrainPendingInput() {
+  return window['go']['main']['App']['DrainPendingInput']();
+}
+
 export function GetActiveContext() {
   return window['go']['main']['App']['GetActiveContext']();
 }

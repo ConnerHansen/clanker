@@ -81,6 +81,11 @@ func runTurnLoop(ctx context.Context, url string, rt *AgentRuntime, channel chan
 		queued := rt.DrainQueuedMessages()
 		interjected := len(queued) > 0
 		for _, msg := range queued {
+			// Broadcast the interjection to the main channel so both UIs render it
+			// as a user message (the normal submit path emits on the same Type).
+			if rt.Role == RoleMain {
+				channel <- data.Response{Type: "user", Message: msg}
+			}
 			rt.AppendMessage("user", rt.ModelID, msg)
 		}
 

@@ -75,6 +75,14 @@ export interface CompactionEvent {
   session_id?: number;
 }
 
+// UserMessageEvent is emitted on "agent-user-message" when a queued user
+// message fires at a cycle boundary; the session view appends it as a frozen
+// user bubble.
+export interface UserMessageEvent {
+  message: string;
+  session_id?: number;
+}
+
 // SubagentEvent mirrors data.SubagentEvent — a lifecycle transition of one
 // subagent. color/thinking_color are assigned at spawn (9-F hex channels) and
 // let any UI color the feed consistently.
@@ -154,6 +162,7 @@ const agentMessage = new Subject<AgentOutput>();
 const toolStartMessage = new Subject<ToolStartInfo>();
 const toolCallMessage = new Subject<ToolCallEvent>();
 const compactionMessage = new Subject<CompactionEvent>();
+const userMessageMessage = new Subject<UserMessageEvent>();
 const permissionRequestMessage = new Subject<PermissionRequest>();
 const askRequestMessage = new Subject<AskUserRequest>();
 const subagentEvent = new Subject<SubagentEvent>();
@@ -199,6 +208,10 @@ EventsOn('agent-tool-call', (data: ToolCallEvent) => {
 
 EventsOn('agent-compaction', (data: CompactionEvent) => {
   compactionMessage.next(data);
+});
+
+EventsOn('agent-user-message', (data: UserMessageEvent) => {
+  userMessageMessage.next(data);
 });
 
 EventsOn('permission-request', (data: PermissionRequest) => {
@@ -254,6 +267,7 @@ export type ApplicationSettings = {
     onToolStart: Observable<ToolStartInfo>,
     onToolCall: Observable<ToolCallEvent>,
     onCompaction: Observable<CompactionEvent>,
+    onUserMessage: Observable<UserMessageEvent>,
     onPermissionRequest: Observable<PermissionRequest>,
     onAskRequest: Observable<AskUserRequest>,
     onSubagentEvent: Observable<SubagentEvent>,
@@ -277,6 +291,7 @@ export const AppSettings = {
     onToolStart: toolStartMessage.asObservable(),
     onToolCall: toolCallMessage.asObservable(),
     onCompaction: compactionMessage.asObservable(),
+    onUserMessage: userMessageMessage.asObservable(),
     onPermissionRequest: permissionRequestMessage.asObservable(),
     onAskRequest: askRequestMessage.asObservable(),
     onSubagentEvent: subagentEvent.asObservable(),
