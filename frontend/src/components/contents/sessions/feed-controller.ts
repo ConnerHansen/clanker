@@ -69,13 +69,11 @@ export class FeedController {
     });
 
     AppSettings.observables.onCompaction.subscribe(event => {
-      const feed = this.feedFor(event.session_id);
-      if (!feed) return;
-      const input = new UserInput({ Source: 'user', Contents: event.message } as data.Message);
-      feed.liveCells.push(input.component());
-      if (feed.session.id === this.activeSessionId) {
-        this.container.insertBefore(input.component(), this.currentInput?.component() ?? null);
-      }
+      this.appendUserBubble(event.session_id, event.message);
+    });
+
+    AppSettings.observables.onUserMessage.subscribe(event => {
+      this.appendUserBubble(event.session_id, event.message);
     });
   }
 
@@ -102,6 +100,16 @@ export class FeedController {
       feed.currentResponse = r;
       feed.liveCells.push(r.component());
       if (feed.session.id === this.activeSessionId) this.insertLive(r.component());
+    }
+  }
+
+  private appendUserBubble(sessionId: number | undefined, message: string) {
+    const feed = this.feedFor(sessionId);
+    if (!feed) return;
+    const input = new UserInput({ Source: 'user', Contents: message } as data.Message);
+    feed.liveCells.push(input.component());
+    if (feed.session.id === this.activeSessionId) {
+      this.container.insertBefore(input.component(), this.currentInput?.component() ?? null);
     }
   }
 
