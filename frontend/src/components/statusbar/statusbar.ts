@@ -211,9 +211,9 @@ export class Statusbar implements Component {
     mainRow.appendChild(reasoningSelect.component());
     mainRow.appendChild(contextSelect.component());
 
-    // Environment items: working directory + git branch, fetched once (both
-    // are stable for the process lifetime). The branch pill is hidden when the
-    // backend returns empty (not a repo / git unavailable).
+    // Environment items: working directory + git branch. Fetched once on mount
+    // (initial state) and then kept in sync via the "environment-changed" event
+    // so a tool-driven branch/dir change refreshes the pills without a remount.
     const dirPill = document.createElement('div');
     dirPill.className = 'status-pill';
     dirPill.style.display = 'none';
@@ -224,15 +224,27 @@ export class Statusbar implements Component {
     branchPill.style.display = 'none';
     mainRow.appendChild(branchPill);
 
-    Promise.all([GetCurrentDirectory(), GetGitBranch()]).then(([dir, branch]) => {
+    const applyEnvironment = (dir: string, branch: string) => {
       if (dir) {
         dirPill.textContent = dir;
         dirPill.style.display = '';
+      } else {
+        dirPill.style.display = 'none';
       }
       if (branch) {
         branchPill.textContent = branch;
         branchPill.style.display = '';
+      } else {
+        branchPill.style.display = 'none';
       }
+    };
+
+    Promise.all([GetCurrentDirectory(), GetGitBranch()]).then(([dir, branch]) => {
+      applyEnvironment(dir, branch);
+    });
+
+    AppSettings.observables.onEnvironmentChanged.subscribe(ev => {
+      applyEnvironment(ev.dir ?? '', ev.branch ?? '');
     });
 
     // Usage/tps pill driven by the same "agent-usage" events as the TUI.

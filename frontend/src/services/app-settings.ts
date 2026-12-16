@@ -75,6 +75,15 @@ export interface CompactionEvent {
   session_id?: number;
 }
 
+// EnvironmentChangedEvent is emitted on "environment-changed" when the
+// session's cwd or git branch changes (e.g. after a tool batch). The statusbar
+// subscribes to drive pill refresh.
+export interface EnvironmentChangedEvent {
+  dir: string;
+  branch: string;
+  session_id?: number;
+}
+
 // UserMessageEvent is emitted on "agent-user-message" when a queued user
 // message fires at a cycle boundary; the session view appends it as a frozen
 // user bubble.
@@ -163,6 +172,7 @@ const toolStartMessage = new Subject<ToolStartInfo>();
 const toolCallMessage = new Subject<ToolCallEvent>();
 const compactionMessage = new Subject<CompactionEvent>();
 const userMessageMessage = new Subject<UserMessageEvent>();
+const environmentChangedMessage = new Subject<EnvironmentChangedEvent>();
 const permissionRequestMessage = new Subject<PermissionRequest>();
 const askRequestMessage = new Subject<AskUserRequest>();
 const subagentEvent = new Subject<SubagentEvent>();
@@ -212,6 +222,10 @@ EventsOn('agent-compaction', (data: CompactionEvent) => {
 
 EventsOn('agent-user-message', (data: UserMessageEvent) => {
   userMessageMessage.next(data);
+});
+
+EventsOn('environment-changed', (data: EnvironmentChangedEvent) => {
+  environmentChangedMessage.next(data);
 });
 
 EventsOn('permission-request', (data: PermissionRequest) => {
@@ -268,6 +282,7 @@ export type ApplicationSettings = {
     onToolCall: Observable<ToolCallEvent>,
     onCompaction: Observable<CompactionEvent>,
     onUserMessage: Observable<UserMessageEvent>,
+    onEnvironmentChanged: Observable<EnvironmentChangedEvent>,
     onPermissionRequest: Observable<PermissionRequest>,
     onAskRequest: Observable<AskUserRequest>,
     onSubagentEvent: Observable<SubagentEvent>,
@@ -292,6 +307,7 @@ export const AppSettings = {
     onToolCall: toolCallMessage.asObservable(),
     onCompaction: compactionMessage.asObservable(),
     onUserMessage: userMessageMessage.asObservable(),
+    onEnvironmentChanged: environmentChangedMessage.asObservable(),
     onPermissionRequest: permissionRequestMessage.asObservable(),
     onAskRequest: askRequestMessage.asObservable(),
     onSubagentEvent: subagentEvent.asObservable(),
