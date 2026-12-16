@@ -476,3 +476,13 @@ func Cleanup() {
 		log.Printf("Reaped %d orphaned executor(s) at shutdown", len(orphans))
 	}
 }
+
+// MainSessionID returns the interactive session's ID (0 when none) — the ID
+// streaming events are stamped with so the frontend can route them.
+func MainSessionID() int64 {
+	rt := MainRuntime()
+	if rt == nil || rt.Session == nil {
+		return 0
+	}
+	return rt.Session.ID
+}

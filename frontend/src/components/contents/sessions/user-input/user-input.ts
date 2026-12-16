@@ -1,4 +1,3 @@
-import { Observable, Subject } from 'rxjs';
 import './user-input.css';
 import { Component } from 'components/component';
 import { MarkdownViewer } from 'services/markdown-viewer';
@@ -9,28 +8,25 @@ import { data } from '@wails/models';
 export class UserInput implements Component {
   private element: HTMLDivElement;
   private textContainer: HTMLDivElement;
-  private emitter = new Subject<void>();
   private content: string = '';
   private markdownViewer = new MarkdownViewer();
 
-  // Controls & View State
   private controls: HTMLDivElement;
   private toggleBtn: HTMLButtonElement;
   private copyBtn: HTMLButtonElement;
   private replayBtn: HTMLButtonElement;
   private viewMode: 'md' | 'raw' = 'md';
   private editable: boolean = true;
+  private destroyed = false;
 
-  constructor(private message?: data.Message) {
+  constructor(private message?: data.Message, private onSubmit?: (text: string) => void) {
     this.element = document.createElement('div');
-    // this.element.setAttribute('placeholder', 'Invoke the Clankstar Runner');
     this.element.classList.add('user-input');
 
     this.textContainer = document.createElement('div');
     this.textContainer.setAttribute('placeholder', 'Invoke the Clankstar Runner');
     this.textContainer.classList.add('user-input-container');
 
-    // Build floating controls container
     this.controls = document.createElement('div');
     this.controls.classList.add('user-controls');
 
@@ -64,19 +60,20 @@ export class UserInput implements Component {
 
       this.textContainer.onkeydown = (ev: KeyboardEvent) => {
         if (this.isSubmitEvent(ev)) {
-          let content = this.textContainer.innerText;
-          if (content == "") {
-            console.log(":(")
-          } else {
-            console.log('SEND TO THE MOTHERSHIP');
-            this.freeze();
-            requestPrompt(this.content);
+          const content = this.textContainer.innerText;
+          if (content.trim() === '') {
+            ev.preventDefault();
+            return;
           }
           ev.preventDefault();
+          this.freeze();
+          if (this.onSubmit) {
+            this.onSubmit(content);
+          } else {
+            requestPrompt(this.content);
+          }
         } else if (this.isInterruptEvent(ev)) {
-          Interrupt()
-            .then(() => console.log('interrupt'))
-            .catch(err => console.log(err));
+          Interrupt().then(() => console.log('interrupt')).catch(err => console.log(err));
         }
       };
     }
@@ -90,12 +87,15 @@ export class UserInput implements Component {
     return this.editable;
   }
 
-  public onFreeze(): Observable<void> {
-    return this.emitter.asObservable();
-  }
-
   public component(): HTMLElement {
     return this.element;
+  }
+
+  public destroy() {
+    this.destroyed = true;
+    this.textContainer.onkeydown = () => {};
+    this.textContainer.removeAttribute('contenteditable');
+    this.textContainer.classList.remove('active');
   }
 
   private freeze() {
@@ -104,12 +104,10 @@ export class UserInput implements Component {
       this.textContainer.removeAttribute('contenteditable');
       this.textContainer.classList.remove('active');
       this.editable = false;
-      this.textContainer.onkeydown = () => { };
-      this.emitter.next();
+      this.textContainer.onkeydown = () => {};
     }
 
     this.controls.classList.remove('hidden');
-
     this.markdownViewer.renderMarkdown(this.content, this.textContainer);
     this.updateViewMode();
   }
@@ -122,7 +120,6 @@ export class UserInput implements Component {
 
   private updateViewMode() {
     if (this.editable) return;
-
     if (this.viewMode === 'raw') {
       this.textContainer.classList.add('raw');
       this.textContainer.textContent = this.content;
@@ -144,18 +141,8 @@ export class UserInput implements Component {
   }
 
   private replay() {
-    // this.element.textContent = '';
-    // this.element.setAttribute('contenteditable', 'plaintext-only');
-    // this.element.classList.add('active');
-    // this.element.classList.remove('raw');
-    // this.isEditable = true;
-    // this.viewMode = 'md';
-    // this.toggleBtn.textContent = 'MD';
-    // this.copyBtn.classList.remove('copied');
-    // this.copyBtn.innerHTML = '<i class="mdi mdi-content-copy"></i>';
-    // this.element.focus();
-    this.emitter.next();
-    requestPrompt("");
+    if (this.destroyed) return;
+    requestPrompt(this.content);
   }
 
   private isSubmitEvent(ev: KeyboardEvent): boolean {

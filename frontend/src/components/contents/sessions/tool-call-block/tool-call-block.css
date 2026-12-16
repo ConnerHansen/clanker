@@ -1,7 +1,7 @@
 /* ToolCallBlock — mirrors the TUI's toolCallBlock (dim cyan on success, dim
    yellow on failure) translated to the web theme. */
 .tool-call-block {
-  margin: 10px 0;
+  margin: 0 5px;
   padding: 8px 12px;
   border-left: 3px solid var(--lb-border);
   background-color: var(--lb-content-bg);
@@ -72,4 +72,20 @@
   .hidden {
     display: none;
   }
+}
+
+/* Standalone tool blocks (not inside a response cell, e.g. tool calls before
+   any text) keep their vertical spacing. */
+.message-body > .tool-call-block {
+  margin: 10px 5px;
+}
+
+/* Tool-call chains inside a response cell: only the first gets top margin,
+   only the last gets bottom margin; intermediates collapse together. */
+.tool-call-block.chain-first {
+  margin-top: 10px;
+}
+
+.tool-call-block.chain-last {
+  margin-bottom: 10px;
 }

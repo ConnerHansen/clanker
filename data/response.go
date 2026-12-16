@@ -12,6 +12,7 @@ type Response struct {
 	// UI can tell overlapping runs apart.
 	AgentID   string `json:"agent_id,omitempty"`
 	AgentName string `json:"agent_name,omitempty"`
+	SessionID int64  `json:"session_id,omitempty"`
 }
 
 // ToolStart is emitted on the response channel with Type "tool_start" when a
@@ -22,6 +23,7 @@ type ToolStart struct {
 	Arguments map[string]any `json:"arguments,omitempty"`
 	AgentID   string         `json:"agent_id,omitempty"`
 	AgentName string         `json:"agent_name,omitempty"`
+	SessionID int64          `json:"session_id,omitempty"`
 }
 
 // ToolCallSummary is emitted on the response channel with Type "tool" once a
@@ -42,6 +44,7 @@ type ToolCallSummary struct {
 	ParamsPreview string `json:"params_preview,omitempty"`
 	AgentID       string `json:"agent_id,omitempty"`
 	AgentName     string `json:"agent_name,omitempty"`
+	SessionID     int64  `json:"session_id,omitempty"`
 }
 
 // PermissionViewport is the optional content payload a permission request can
@@ -119,6 +122,7 @@ type StateMsg struct {
 	State     string `json:"state"`
 	AgentID   string `json:"agent_id,omitempty"`
 	AgentName string `json:"agent_name,omitempty"`
+	SessionID int64  `json:"session_id,omitempty"`
 }
 
 // SubagentEvent announces a lifecycle transition of a subagent (queued ->
