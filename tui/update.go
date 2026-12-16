@@ -15,6 +15,10 @@ import (
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case data.EnvironmentChanged:
+		m.envDir = msg.Dir
+		m.envBranch = msg.Branch
+		return m, listenForResponse(m.ResponseChan)
 	case data.SubagentEvent:
 		return m.handleAgentMessage(msg)
 	case data.PermissionRequest:

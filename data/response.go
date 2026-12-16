@@ -114,6 +114,17 @@ type Usage struct {
 	TokensPerSecond  float64 `json:"tokens_per_second,omitempty"`
 }
 
+// EnvironmentChanged is emitted when the active session's cwd or git branch
+// changes (most commonly after a batch of tool calls). UIs subscribe to drive
+// statusbar refresh; the model sees the refreshed block on the next turn via
+// data.SetActiveSession.
+type EnvironmentChanged struct {
+	Dir       string `json:"dir"`
+	Branch    string `json:"branch"`
+	AgentID   string `json:"agent_id,omitempty"`
+	SessionID int64  `json:"session_id,omitempty"`
+}
+
 // StateMsg is emitted on the response channel to explicitly signal an agent run
 // state transition. The UI consumes these to update its status indicator rather
 // than inferring state from the type of message being sent. States: posting,

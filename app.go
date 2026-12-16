@@ -167,6 +167,11 @@ func (a *App) startup(ctx context.Context) {
 				runtime.EventsEmit(ctx, "permission-request", v)
 			case data.AskUserRequest:
 				runtime.EventsEmit(ctx, "ask-user-request", v)
+			case data.EnvironmentChanged:
+				if v.AgentID == "" && v.SessionID == 0 {
+					v.SessionID = agent.MainSessionID()
+				}
+				runtime.EventsEmit(ctx, "environment-changed", v)
 			// Explicit run-state transitions (posting/ingest/thinking/active/
 			// parsing/executing/waiting/idle/error); the web status bar drives
 			// off these instead of inferring state from response events.

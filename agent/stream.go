@@ -65,6 +65,11 @@ func runTurnLoop(ctx context.Context, url string, rt *AgentRuntime, channel chan
 			if registered {
 				streamUsage = nil
 			}
+
+			// After every tool batch, refresh the session's branch — a tool may
+			// have checked out a different ref.
+			refreshEnvironment(channel, rt)
+
 			// system-subagent_finalize set stopRequested: return the finalized summary (or
 			// this turn's text) as the final response and stop looping.
 			if rt.stopRequested.Load() {
@@ -443,6 +448,32 @@ func respond(channel chan any, t string, message string) {
 // from the kinds of messages it receives.
 func respondState(channel chan any, state string) {
 	channel <- data.StateMsg{State: state}
+}
+
+// refreshEnvironment re-reads the process cwd and git branch and, when either
+// changed since the last refresh, persists the change (so the model's env
+// block reflects it) and emits an EnvironmentChanged event so both UIs can
+// refresh their statusbars. Returns whether anything changed. For non-main
+// runtimes the change is still persisted (the env block is shared) but only
+// the main agent's refresh broadcasts — subagent runs don't own the session.
+func refreshEnvironment(channel chan any, rt *AgentRuntime) bool {
+	// Only the branch is refreshed here — cwd is owned by the shell session (a
+	// tool never changes cwd in-process); reading it from the process would undo
+	// a shell cd and clobber the session record.
+	branch := data.GitBranch()
+
+	prevDir := data.ActiveSessionDir()
+	prevBranch := data.ActiveSessionBranch()
+	if branch == prevBranch {
+		return false
+	}
+
+	data.SetActiveSession(prevDir, branch)
+	log.Printf("Run %s: environment changed — branch=%q", rt.ID, branch)
+	if rt.Role == RoleMain {
+		channel <- data.EnvironmentChanged{Dir: prevDir, Branch: branch, SessionID: MainSessionID()}
+	}
+	return true
 }
 
 // payloadMessages counts the messages array in a loop payload for diagnostics.
