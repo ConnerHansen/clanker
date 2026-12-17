@@ -231,6 +231,9 @@ func (m Model) renderStatus() string {
 			}
 		}
 	}
+	if m.shellMode {
+		style = style.Foreground(lipgloss.Color("#4dd0e1"))
+	}
 	timeString := time.Since(m.state.startTime).Truncate(time.Second).String() + " "
 
 	usageString := ""
@@ -272,10 +275,10 @@ func (m Model) renderStatus() string {
 	// Environment (working directory + git branch), refreshed after each shell
 	// run. The branch item is hidden when the git lookup failed (not a repo).
 	if m.envDir != "" {
-		statusParts = append(statusParts, "🖿 "+m.envDir)
+		statusParts = append(statusParts, "🖿 "+data.FormatPath(m.envDir))
 	}
 	if m.envBranch != "" {
-		statusParts = append(statusParts, "⎇  "+m.envBranch)
+		statusParts = append(statusParts, "⎇  "+data.FormatBranch(m.envBranch))
 	}
 	statusParts = append(statusParts, timeString)
 

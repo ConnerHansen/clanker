@@ -71,3 +71,38 @@ func GitBranch() string {
 	}
 	return branch
 }
+
+// GetHomeDir returns the OS home directory.
+func HomeDir() string {
+	dir, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return dir
+}
+
+// FormatPath shortens home-prefixed paths to ~/...
+func FormatPath(path string) string {
+	if path == "" {
+		return path
+	}
+	home := HomeDir()
+	if home == "" {
+		return path
+	}
+	if path == home {
+		return "~"
+	}
+	if strings.HasPrefix(path, home+string(os.PathSeparator)) {
+		return "~" + path[len(home):]
+	}
+	return path
+}
+
+// FormatBranch truncates branch names longer than 35 chars to 32 chars + "...".
+func FormatBranch(branch string) string {
+	if len(branch) <= 35 {
+		return branch
+	}
+	return branch[:32] + "..."
+}

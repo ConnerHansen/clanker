@@ -171,6 +171,8 @@ func (a *App) startup(ctx context.Context) {
 				if v.AgentID == "" && v.SessionID == 0 {
 					v.SessionID = agent.MainSessionID()
 				}
+				v.Dir = data.FormatPath(v.Dir)
+				v.Branch = data.FormatBranch(v.Branch)
 				runtime.EventsEmit(ctx, "environment-changed", v)
 			// Explicit run-state transitions (posting/ingest/thinking/active/
 			// parsing/executing/waiting/idle/error); the web status bar drives
@@ -329,13 +331,13 @@ func (a *App) IsSummarizing() bool {
 // GetGitBranch returns the current git branch name, or "" when unavailable
 // (not a repository / git missing); the frontend hides its pill on empty.
 func (a *App) GetGitBranch() string {
-	return data.GitBranch()
+	return data.FormatBranch(data.GitBranch())
 }
 
 // GetCurrentDirectory returns the process's working directory for the
 // statusbar; falls back to "" when it cannot be determined.
 func (a *App) GetCurrentDirectory() string {
-	return data.WorkingDirectory()
+	return data.FormatPath(data.WorkingDirectory())
 }
 
 func (a *App) DeleteSession(session *data.Session) error {
