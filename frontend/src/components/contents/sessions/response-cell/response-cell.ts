@@ -1,6 +1,7 @@
 import './response-cell.css';
 import { Component } from '@components/component';
 import { MarkdownViewer } from '@services/markdown-viewer';
+import { ToolChainBlock, ToolChainItem } from '../tool-chain-block/tool-chain-block';
 
 export class ResponseCell implements Component {
   private element: HTMLDivElement;
@@ -71,9 +72,15 @@ export class ResponseCell implements Component {
     this.refreshChainClasses();
   }
 
+  /** Try to collapse the current run of completed tool blocks into a chain. */
+  tryCollapse() {
+    this.collapseToolBlocks();
+  }
+
   finalize() {
     if (!this.active) return;
     this.active = false;
+    this.collapseToolBlocks();
     this.updateViewMode();
   }
 
@@ -111,11 +118,46 @@ export class ResponseCell implements Component {
 
   finalizeStored() {
     this.active = false;
+    this.collapseToolBlocks();
     this.updateViewMode();
   }
 
   component(): HTMLElement {
     return this.element;
+  }
+
+  private collapseToolBlocks() {
+    if (this.toolBlocks.length < 2) return;
+    // Only collapse a run of completed tool blocks; a pending block must stay
+    // visible inline so the user can see work in flight.
+    const completed = this.toolBlocks.filter(el => el.classList.contains('completed'));
+    if (completed.length < 2 || completed.length !== this.toolBlocks.length) {
+      this.unwrapChain();
+      return;
+    }
+    this.unwrapChain();
+    const items: ToolChainItem[] = this.toolBlocks.map(el => {
+      const success = el.classList.contains('ok');
+      const title = el.querySelector('.tc-title');
+      const name = (title?.textContent || '').replace(/^Tool:\s*/, '').trim();
+      return { name, success, element: el };
+    });
+    const chain = new ToolChainBlock(items);
+    this.textOutput.parentNode?.insertBefore(chain.component(), this.textOutput);
+  }
+
+  private unwrapChain() {
+    const chain = this.element.querySelector(':scope > .tool-chain-block');
+    if (!chain) return;
+    const parent = chain.parentNode;
+    // Re-insert the tool blocks in place (the chain's constructor moved them
+    // from this.toolBlocks into its body) and drop the chain.
+    const body = chain.querySelector('.tcb-body');
+    const items = body ? Array.from(body.children).filter(el => !el.classList.contains('tcb-collapse-header')) : [];
+    for (const el of items) {
+      parent?.insertBefore(el as Element, chain);
+    }
+    chain.remove();
   }
 
   private refreshChainClasses() {

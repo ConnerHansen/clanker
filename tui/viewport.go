@@ -3,9 +3,17 @@ package tui
 import (
 	"clankerv2/agent"
 	"clankerv2/agent/tools"
+	"fmt"
 	"strings"
 	"time"
 )
+
+type historyStep struct {
+	styled string
+	role   string
+	ok    bool
+	name  string
+}
 
 // Feed pacing: at the bottom the viewport serves a windowed content buffer
 // (last two screens) so SetContent stays cheap and updates flow rapidly;
@@ -21,14 +29,13 @@ const (
 func (m *Model) renderHistory() {
 	// var sb strings.Builder
 	messages := make([]string, 0)
+	steps := make([]historyStep, 0, len(m.state.history))
 	for _, msg := range m.state.history {
-		// Get out of here you blank bastard
 		if msg.Content == "" {
 			continue
 		}
-
 		content := strings.TrimSpace(msg.Content)
-
+		step := historyStep{role: msg.Role}
 		var styled string
 		switch msg.Role {
 		case "user":
@@ -43,14 +50,13 @@ func (m *Model) renderHistory() {
 			styled = styleSystemHeader.Width(m.components.width).Render(content)
 		case "tool":
 			if msg.ToolOK != nil {
-				// Live tool call: fields come from the agent summary; content IS
-				// the tool name (set from summary.Name).
+				step.ok = *msg.ToolOK
+				step.name = content
 				paramLine := tools.SummarizeParams(content, msg.ToolArgs)
 				styled = m.toolCallBlock(*msg.ToolOK, content, msg.ToolArgs, paramLine, truncateDisplay(msg.ToolPreview, 120))
 			} else if parsed, ok := parseStoredToolRow(content); ok {
-				// Session row loaded from the DB: same block as live calls.
-				// Prefer the tool's self-summary (stored or backfilled) over a
-				// clipped raw result so loaded and live rendering match.
+				step.ok = parsed.Success
+				step.name = parsed.Name
 				preview := msg.ToolSummary
 				if preview == "" {
 					preview = parsed.Result
@@ -58,12 +64,31 @@ func (m *Model) renderHistory() {
 				paramLine := tools.SummarizeParams(parsed.Name, parsed.Params)
 				styled = m.toolCallBlock(parsed.Success, parsed.Name, msg.ToolArgs, paramLine, truncateDisplay(preview, 120))
 			} else {
-				// Unrecognized legacy content: bounded raw display.
+				step.name = ""
 				styled = styleToolMeta.Width(m.components.width).Render(truncateDisplay(content, 120))
 			}
 		}
+		step.styled = styled
+		steps = append(steps, step)
+	}
 
-		messages = append(messages, styled)
+	// Group consecutive tool rows (no other message in between) into one
+	// summary block when there are more than one.
+	for i := 0; i < len(steps); {
+		if steps[i].role == "tool" && steps[i].name != "" {
+			j := i
+			for j < len(steps) && steps[j].role == "tool" && steps[j].name != "" {
+				j++
+			}
+			if j-i >= 2 {
+				group := steps[i:j]
+				messages = append(messages, m.renderToolChainBlock(group))
+				i = j
+				continue
+			}
+		}
+		messages = append(messages, steps[i].styled)
+		i++
 	}
 
 	m.state.renderedContent = strings.Join(messages, "\n\n")
@@ -365,4 +390,33 @@ func (m *Model) restoreMainScroll() {
 	}
 	vp.SetYOffset(m.state.mainOffsetAtDiff)
 	m.state.feedScrolledBack = !vp.AtBottom()
+}
+
+
+// renderToolChainBlock renders a run of >=2 consecutive tool steps as a
+// single summary line: "N tools called (tool1, tool2, tool3)" with up to 3
+// unique names. All-success uses the success style, all-failure the failure
+// style, mixed uses a yellow warning style.
+func (m *Model) renderToolChainBlock(group []historyStep) string {
+	successCount := 0
+	seen := make(map[string]bool)
+	names := make([]string, 0, 3)
+	for _, s := range group {
+		if s.ok {
+			successCount++
+		}
+		if !seen[s.name] && len(names) < 3 {
+			seen[s.name] = true
+			names = append(names, s.name)
+		}
+	}
+	nameList := strings.Join(names, ", ")
+	line := fmt.Sprintf("%d tools called (%s)", len(group), nameList)
+	style := styleToolSuccessTitle
+	if successCount == 0 {
+		style = styleToolFailureTitle
+	} else if successCount < len(group) {
+		style = styleToolMixedTitle
+	}
+	return style.Render(line)
 }
