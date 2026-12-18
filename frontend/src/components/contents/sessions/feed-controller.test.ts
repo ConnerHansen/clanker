@@ -45,6 +45,12 @@ vi.mock('@services/app-settings', () => ({
           return { unsubscribe: () => {} };
         },
       },
+      onUserMessage: {
+        subscribe: (fn: any) => {
+          (listeners.onUserMessage = listeners.onUserMessage ?? []).push(fn);
+          return { unsubscribe: () => {} };
+        },
+      },
     },
   },
   InputMode: { PROMPT: 0, TERM: 1 },

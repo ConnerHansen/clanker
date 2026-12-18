@@ -1,0 +1,48 @@
+.tool-chain-block {
+  margin: 0 5px;
+  border-left: 3px solid #4f8f9e;
+  background: var(--lb-content-bg);
+  border-radius: 0 4px 4px 0;
+  font-family: "Segoe UI", monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  padding: 8px 12px;
+  color: var(--lb-text-muted);
+
+  &.all-ok { border-left-color: #4f8f9e; }
+  &.all-failed { border-left-color: #b08a3e; }
+  &.mixed { border-left-color: #d4a826; }
+
+  .tcb-header {
+    cursor: pointer;
+    user-select: none;
+    font-weight: 600;
+
+    &.all-ok { color: #7fd4e8; }
+    &.all-failed { color: #e6c37a; }
+    &.mixed { color: #ffd700; }
+  }
+
+  .tcb-body {
+    margin-top: 8px;
+    border-top: 1px solid var(--lb-border);
+    padding-top: 8px;
+
+    .tcb-collapse-header {
+      cursor: pointer;
+      color: var(--lb-text-muted);
+      font-style: italic;
+      margin-bottom: 8px;
+      user-select: none;
+    }
+
+    .tcb-body > *:not(.tcb-collapse-header) {
+      /* text stays selectable so the user can copy tool output */
+      user-select: text;
+    }
+  }
+}
+
+.message-body > .tool-chain-block {
+  margin: 10px 5px;
+}

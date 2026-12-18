@@ -4,6 +4,7 @@ import { Prompt } from '@wails/main/App';
 import { ThinkingCell } from './thinking-cell/thinking-cell';
 import { ResponseCell } from './response-cell/response-cell';
 import { ToolCallBlock } from './tool-call-block/tool-call-block';
+import { ToolChainBlock } from './tool-chain-block/tool-chain-block';
 import { UserInput } from './user-input/user-input';
 
 export interface FeedSessionState {
@@ -145,6 +146,7 @@ export class FeedController {
     if (block) {
       this.markBlockComplete(block, event.success, event.resultPreview);
       feed.pendingToolBlocks.delete(event.id);
+      feed.currentResponse?.tryCollapse();
       return;
     }
     const late = new ToolCallBlock(event.name, event.arguments);
@@ -152,6 +154,7 @@ export class FeedController {
     this.markBlockComplete(late, event.success, event.resultPreview);
     if (feed.currentResponse) {
       feed.currentResponse.insertToolBlock(late.component());
+      feed.currentResponse.tryCollapse();
     } else {
       feed.liveCells.push(late.component());
       if (feed.session.id === this.activeSessionId) this.insertLive(late.component());
@@ -162,6 +165,14 @@ export class FeedController {
     block.complete(success, resultPreview);
     block.component().classList.remove('pending');
     block.component().classList.add('completed', success ? 'ok' : 'failed');
+  }
+
+
+  // Wrap completed tool blocks in a ToolChainBlock when there are >=2.
+  private wrapAsChain(blocks: { name: string; success: boolean; element: HTMLElement }[]): HTMLElement[] {
+    if (blocks.length < 2) return blocks.map(b => b.element);
+    const chain = new ToolChainBlock(blocks.map(b => ({ name: b.name, success: b.success, element: b.element })));
+    return [chain.component()];
   }
 
   private flushLive(feed: FeedSessionState) {
@@ -189,7 +200,37 @@ export class FeedController {
     feed.currentThinking = undefined;
     feed.currentResponse = undefined;
     feed.pendingToolBlocks.clear();
-    feed.liveCells = [];
+    feed.liveCells = this.postProcessLiveCells(feed.liveCells);
+  }
+
+  private postProcessLiveCells(cells: HTMLElement[]): HTMLElement[] {
+    // Flatten chains of standalone tool-call-block divs: a run of >=2 consecutive
+    // bare tool blocks (not nested inside a response cell) collapses into one
+    // ToolChainBlock. Blocks nested inside a response cell are left alone
+    // (the response cell handles its chain visually).
+    const out: HTMLElement[] = [];
+    let run: { name: string; success: boolean; element: HTMLElement }[] = [];
+    const flush = () => {
+      if (run.length >= 2) {
+        out.push(...this.wrapAsChain(run));
+      } else {
+        out.push(...run.map(r => r.element));
+      }
+      run = [];
+    };
+    for (const cell of cells) {
+      if (cell.classList.contains('tool-call-block')) {
+        const success = cell.classList.contains('ok');
+        const nameEl = cell.querySelector('.tc-title');
+        const name = (nameEl?.textContent || '').replace(/^Tool:\s*/, '').trim();
+        run.push({ name, success, element: cell });
+        continue;
+      }
+      flush();
+      out.push(cell);
+    }
+    flush();
+    return out;
   }
 
   private renderFromStored(payload: { session: data.Session; messages: data.Message[] }) {

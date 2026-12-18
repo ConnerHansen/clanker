@@ -44,6 +44,7 @@ var (
 	styleToolSuccessTitle = lipgloss.NewStyle().Foreground(lipgloss.Color("#4dd0e1")).Bold(true).MarginLeft(1)
 	styleShellMode = lipgloss.NewStyle().Foreground(lipgloss.Color("#4dd0e1"))
 	styleToolFailureTitle = lipgloss.NewStyle().Foreground(lipgloss.Color("#c9281d")).Bold(true).MarginLeft(1)
+	styleToolMixedTitle   = lipgloss.NewStyle().Foreground(lipgloss.Color("#ffd700")).Bold(true).MarginLeft(1)
 
 	styleStatusActive   = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#005f00"))
 	styleStatusThinking = lipgloss.NewStyle().Foreground(lipgloss.Color("#fff")).Background(lipgloss.Color("#5f5700"))
