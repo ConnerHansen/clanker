@@ -3,16 +3,16 @@ package tui
 import (
 	"clankerv2/agent"
 	"clankerv2/agent/tools"
-	"fmt"
 	"strings"
 	"time"
 )
 
 type historyStep struct {
-	styled string
-	role   string
-	ok    bool
-	name  string
+	styled      string
+	role        string
+	ok          bool
+	name        string
+	sourceIndex int
 }
 
 // Feed pacing: at the bottom the viewport serves a windowed content buffer
@@ -27,15 +27,14 @@ const (
 // chat messages and refreshes the live content window. It is the single point
 // where message content becomes viewport lines (see State.renderedLines).
 func (m *Model) renderHistory() {
-	// var sb strings.Builder
 	messages := make([]string, 0)
 	steps := make([]historyStep, 0, len(m.state.history))
-	for _, msg := range m.state.history {
+	for sourceIndex, msg := range m.state.history {
 		if msg.Content == "" {
 			continue
 		}
 		content := strings.TrimSpace(msg.Content)
-		step := historyStep{role: msg.Role}
+		step := historyStep{role: msg.Role, sourceIndex: sourceIndex}
 		var styled string
 		switch msg.Role {
 		case "user":
@@ -72,8 +71,19 @@ func (m *Model) renderHistory() {
 		steps = append(steps, step)
 	}
 
-	// Group consecutive tool rows (no other message in between) into one
-	// summary block when there are more than one.
+	m.state.chainHeaders = nil
+	validChains := make(map[toolChainID]bool)
+	renderedLine := 0
+	appendMessage := func(content string) int {
+		start := 0
+		if len(messages) > 0 {
+			previous := messages[len(messages)-1]
+			start = renderedLine + strings.Count(previous, "\n") + 2
+		}
+		messages = append(messages, content)
+		renderedLine = start
+		return start
+	}
 	for i := 0; i < len(steps); {
 		if steps[i].role == "tool" && steps[i].name != "" {
 			j := i
@@ -82,14 +92,31 @@ func (m *Model) renderHistory() {
 			}
 			if j-i >= 2 {
 				group := steps[i:j]
-				messages = append(messages, m.renderToolChainBlock(group))
+				id := toolChainID{start: group[0].sourceIndex}
+				expanded := m.state.expandedToolChains[id]
+				headerLine := appendMessage(renderToolChainHeader(group, expanded))
+				m.state.chainHeaders = append(m.state.chainHeaders, toolChainHeader{id: id, fullLine: headerLine})
+				validChains[id] = true
+				if expanded {
+					for _, step := range group {
+						appendMessage(step.styled)
+					}
+				}
 				i = j
 				continue
 			}
 		}
-		messages = append(messages, steps[i].styled)
+		appendMessage(steps[i].styled)
 		i++
 	}
+
+	for id := range m.state.expandedToolChains {
+		if !validChains[id] {
+			delete(m.state.expandedToolChains, id)
+		}
+	}
+
+	m.state.historyRevision++
 
 	m.state.renderedContent = strings.Join(messages, "\n\n")
 	// m.state.renderedContent = lipgloss.JoinVertical(lipgloss.Top, messages...)
@@ -279,7 +306,7 @@ func (m *Model) syncFeedMode() {
 		// was following that buffer's tail — i.e. the document's live tail — so
 		// resume at the true tail in live mode instead of remapping to a stale
 		// mid-document spot.
-		vp.SetContent(m.state.renderedContent)
+		m.setMainViewportContent(m.state.renderedContent, 0)
 		if vp.TotalLineCount() > vp.Height() {
 			vp.GotoBottom()
 		}
@@ -288,13 +315,13 @@ func (m *Model) syncFeedMode() {
 	}
 	if !vp.AtBottom() && vp.TotalLineCount() < len(m.state.renderedLines) && len(m.state.renderedContent) > 0 {
 		if m.state.feedScrolledBack {
-			vp.SetContent(m.state.renderedContent)
+			m.setMainViewportContent(m.state.renderedContent, 0)
 		} else {
 			// Scrolling up while live and the full history is longer than what is
 			// loaded: load it first, then decide the mode from the new geometry.
 			yOffset := vp.YOffset()
 			curTotal := vp.TotalLineCount() // measured against the old (windowed) content
-			vp.SetContent(m.state.renderedContent)
+			m.setMainViewportContent(m.state.renderedContent, 0)
 			fullTotal := vp.TotalLineCount()
 			m.state.feedScrolledBack = !vp.AtBottom()
 			if m.state.feedScrolledBack && fullTotal > vp.Height() {
@@ -390,33 +417,4 @@ func (m *Model) restoreMainScroll() {
 	}
 	vp.SetYOffset(m.state.mainOffsetAtDiff)
 	m.state.feedScrolledBack = !vp.AtBottom()
-}
-
-
-// renderToolChainBlock renders a run of >=2 consecutive tool steps as a
-// single summary line: "N tools called (tool1, tool2, tool3)" with up to 3
-// unique names. All-success uses the success style, all-failure the failure
-// style, mixed uses a yellow warning style.
-func (m *Model) renderToolChainBlock(group []historyStep) string {
-	successCount := 0
-	seen := make(map[string]bool)
-	names := make([]string, 0, 3)
-	for _, s := range group {
-		if s.ok {
-			successCount++
-		}
-		if !seen[s.name] && len(names) < 3 {
-			seen[s.name] = true
-			names = append(names, s.name)
-		}
-	}
-	nameList := strings.Join(names, ", ")
-	line := fmt.Sprintf("%d tools called (%s)", len(group), nameList)
-	style := styleToolSuccessTitle
-	if successCount == 0 {
-		style = styleToolFailureTitle
-	} else if successCount < len(group) {
-		style = styleToolMixedTitle
-	}
-	return style.Render(line)
 }

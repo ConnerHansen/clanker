@@ -73,6 +73,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleResize(msg)
 	case tea.MouseWheelMsg:
 		return m.handleMouseWheel(msg)
+	case tea.MouseClickMsg:
+		return m.handleToolChainClick(msg)
 	case tea.KeyMsg:
 		return m.handleKeyEvent(msg)
 
@@ -242,6 +244,7 @@ func (m Model) handleUsageMessage(usage data.Usage) {
 }
 
 func (m Model) handleTick() (tea.Model, tea.Cmd) {
+	m.preserveToolChainScroll()
 	// Reconcile the feed mode first so a transition happens immediately when
 	// the user scrolls back to the bottom (this push then re-anchors it with
 	// GotoBottom), or leaves the bottom (syncFeedMode already loaded the full
@@ -277,7 +280,7 @@ func (m Model) handleTick() (tea.Model, tea.Cmd) {
 		if scrolledBack {
 			content = m.state.renderedContent
 		}
-		m.components.mainViewport.SetContent(content)
+		m.setMainViewportContent(content, mainWindowStart(len(m.state.renderedLines), m.components.mainViewport.Height(), scrolledBack))
 		if !scrolledBack {
 			m.components.mainViewport.GotoBottom()
 		}
@@ -384,6 +387,7 @@ func (m Model) handleMouseWheel(msg tea.MouseWheelMsg) (tea.Model, tea.Cmd) {
 	switch m.components.activeViewport {
 	case &m.components.mainViewport:
 		m.components.mainViewport = updatedVp
+		m.state.mainFeedAnchor = nil
 		// Scroll input changes the feed mode immediately (1hz when scrolled
 		// back, 10hz at the bottom) instead of waiting for the next tick.
 		m.syncFeedMode()
@@ -444,4 +448,3 @@ func (m Model) handleKeyEvent(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 }
-

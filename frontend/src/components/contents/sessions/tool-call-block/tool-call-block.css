@@ -16,11 +16,13 @@
   }
 
   &.completed.ok {
-    border-left-color: #4f8f9e; /* dim cyan */
+    border-left-color: #4f8f9e;
+    /* dim cyan */
   }
 
   &.completed.failed {
-    border-left-color: #b08a3e; /* dim yellow */
+    border-left-color: #b08a3e;
+    /* dim yellow */
   }
 
   .tc-title {
@@ -62,7 +64,8 @@
   }
 
   .tc-params {
-    color: #9aa4b5; /* dimmer than the result line */
+    color: #9aa4b5;
+    /* dimmer than the result line */
   }
 
   .tc-results {
@@ -76,7 +79,7 @@
 
 /* Standalone tool blocks (not inside a response cell, e.g. tool calls before
    any text) keep their vertical spacing. */
-.message-body > .tool-call-block {
+.message-body>.tool-call-block {
   margin: 10px 5px;
 }
 

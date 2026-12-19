@@ -103,6 +103,7 @@ func (m *Model) processInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "pgup":
 		m.components.activeViewport.PageUp()
 		if m.components.activeViewport == &m.components.mainViewport {
+			m.state.mainFeedAnchor = nil
 			m.syncFeedMode()
 		}
 		return m, nil
@@ -110,6 +111,7 @@ func (m *Model) processInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "pgdown":
 		m.components.activeViewport.PageDown()
 		if m.components.activeViewport == &m.components.mainViewport {
+			m.state.mainFeedAnchor = nil
 			m.syncFeedMode()
 		}
 		return m, nil

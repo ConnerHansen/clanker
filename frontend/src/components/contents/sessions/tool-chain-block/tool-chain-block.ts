@@ -24,8 +24,8 @@ function uniqueNames(items: ToolChainItem[], max = 3): string[] {
 export class ToolChainBlock implements Component {
   private element: HTMLDivElement;
   private headerEl: HTMLDivElement;
+  private arrowEl: HTMLSpanElement;
   private bodyEl: HTMLDivElement;
-  private collapseHeader: HTMLDivElement;
   private expanded = false;
 
   constructor(items: ToolChainItem[]) {
@@ -38,18 +38,21 @@ export class ToolChainBlock implements Component {
 
     this.headerEl = document.createElement('div');
     this.headerEl.classList.add('tcb-header', statusClass);
+
+    this.arrowEl = document.createElement('span');
+    this.arrowEl.classList.add('tcb-arrow');
+    this.arrowEl.textContent = '▸';
+
     const names = uniqueNames(items).join(', ');
-    this.headerEl.textContent = `${items.length} tools called (${names})`;
+    const label = document.createElement('span');
+    label.classList.add('tcb-label');
+    label.textContent = `${items.length} tools called (${names})`;
+
+    this.headerEl.append(this.arrowEl, label);
 
     this.bodyEl = document.createElement('div');
     this.bodyEl.classList.add('tcb-body');
     this.bodyEl.style.display = 'none';
-
-    this.collapseHeader = document.createElement('div');
-    this.collapseHeader.classList.add('tcb-collapse-header');
-    this.collapseHeader.textContent = 'Click here to collapse';
-    this.collapseHeader.addEventListener('click', () => this.toggle());
-    this.bodyEl.appendChild(this.collapseHeader);
 
     for (const item of items) {
       this.bodyEl.appendChild(item.element);
@@ -57,9 +60,7 @@ export class ToolChainBlock implements Component {
 
     this.element.append(this.headerEl, this.bodyEl);
 
-    this.element.addEventListener('click', () => {
-      if (!this.expanded) this.toggle();
-    });
+    this.headerEl.addEventListener('click', () => this.toggle());
   }
 
   component(): HTMLElement {
@@ -73,7 +74,9 @@ export class ToolChainBlock implements Component {
   toggle() {
     this.expanded = !this.expanded;
     this.bodyEl.style.display = this.expanded ? 'block' : 'none';
+    this.arrowEl.textContent = this.expanded ? '▼' : '▶';
+    this.headerEl.classList.toggle('expanded', this.expanded);
   }
 
-  destroy() {}
+  destroy() { }
 }
