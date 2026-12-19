@@ -160,9 +160,8 @@
     /* position: sticky; */
     /* height: 0; */
     /* top: 8px; */
-    /* opacity: 0; */
+    opacity: 0;
     background-color: var(--lb-bg);
-    box-shadow: 0 1px var(--lb-border);
     color: #666;
     top: 0;
     right: 8px;

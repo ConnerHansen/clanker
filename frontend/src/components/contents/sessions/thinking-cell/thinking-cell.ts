@@ -52,7 +52,7 @@ export class ThinkingCell implements Component {
   }
 
   private render() {
-    this.toggle.textContent = this.expanded ? '▾ [Hide Thought Details]' : '▸ [Show Thought Details]';
+    this.toggle.textContent = this.expanded ? '▼ [Hide Thought Details]' : '▶ [Show Thought Details]';
     if (this.expanded) {
       this.output.classList.remove('hidden');
     } else {

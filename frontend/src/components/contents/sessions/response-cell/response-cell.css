@@ -168,18 +168,17 @@
     /* Enables native viewport-top attachment */
     /* height: 0; */
     /* top: 8px; */
+    opacity: 0;
+    transition: opacity 0.2s ease;
     top: 0;
     right: 8px;
     display: flex;
     justify-content: flex-end;
     gap: 6px;
-    /* opacity: 0; */
-    /* transition: opacity 0.2s ease; */
     pointer-events: none;
     z-index: 10;
     color: #ccc;
     background-color: var(--lb-bg-light);
-    box-shadow: 0 1px var(--lb-border);
     z-index: 20;
     padding: 5px 0;
     /* Prevents text from sliding under the controls */

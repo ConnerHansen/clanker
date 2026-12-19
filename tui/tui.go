@@ -116,7 +116,13 @@ type State struct {
 	renderedLines []string
 	// viewContent is the string currently loaded in the main viewport: either
 	// the full history (scrolled back) or the two-screen live window.
-	viewContent string
+	viewContent        string
+	loadedRevision     uint64
+	loadedStart        int
+	chainHeaders       []toolChainHeader
+	historyRevision    uint64
+	expandedToolChains map[toolChainID]bool
+	mainFeedAnchor     *toolChainScrollAnchor
 	// feedScrolledBack tracks whether the live feed is in reduced-rate mode
 	// because the user has scrolled away from the bottom.
 	feedScrolledBack bool
@@ -203,11 +209,11 @@ type Model struct {
 	envDir    string
 	envBranch string
 
-	state                   *State
-	components              *Components
-	pendingToolCalls        []pendingToolCall
-	ready    bool
-	version  string
+	state            *State
+	components       *Components
+	pendingToolCalls []pendingToolCall
+	ready            bool
+	version          string
 
 	// subagentView toggles the /subagents live grid over the main viewport.
 	subagentView bool
@@ -222,13 +228,13 @@ type Model struct {
 
 	// shellMode is entered by typing a leading '!' (sticky, not derived from input).
 	// shellView adds the dedicated full-screen /shell view on top.
-	shellMode     bool
-	shellView     bool
+	shellMode          bool
+	shellView          bool
 	shellSavedSubagent bool
-	shellSession  *shell.Session
-	shellTranscript []string
-	shellRunning  bool
-	shellRunGen   uint64
+	shellSession       *shell.Session
+	shellTranscript    []string
+	shellRunning       bool
+	shellRunGen        uint64
 }
 
 func NewModel(version string) Model {
@@ -382,6 +388,8 @@ func (m *Model) SetSession(session *data.Session, messages []data.Message) {
 	}
 
 	m.state.history = history
+	m.state.expandedToolChains = nil
+	m.state.mainFeedAnchor = nil
 	m.pendingToolCalls = m.pendingToolCalls[:0]
 	m.renderHistory()
 }

@@ -153,7 +153,7 @@ export class ResponseCell implements Component {
     // Re-insert the tool blocks in place (the chain's constructor moved them
     // from this.toolBlocks into its body) and drop the chain.
     const body = chain.querySelector('.tcb-body');
-    const items = body ? Array.from(body.children).filter(el => !el.classList.contains('tcb-collapse-header')) : [];
+    const items = body ? Array.from(body.children) : [];
     for (const el of items) {
       parent?.insertBefore(el as Element, chain);
     }
