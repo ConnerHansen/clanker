@@ -27,8 +27,10 @@ type ModelConfig struct {
 	ID        string             `json:"id"`
 	Name      string             `json:"name"`
 	Type      string             `json:"type"`       // "chat", "ner", "embeddings"
-	Managed   bool               `json:"managed"`    // true if Clanker manages the process
-	Executor  string             `json:"executor"`   // "ollama" or "llama.cpp"
+	Managed    bool              `json:"managed"`    // true if Clanker manages the process
+	Persistent bool              `json:"persistent"` // fixed endpoint shared by all runs; never stopped by Clanker
+	Port       int               `json:"port"`       // fixed port required by persistent models
+	Executor   string            `json:"executor"`   // "ollama" or "llama.cpp"
 	Command   string             `json:"command"`    // binary to invoke
 	Params    []string           `json:"params"`     // arguments to pass
 	URL       string             `json:"url"`        // Base URL for persistent/remote models

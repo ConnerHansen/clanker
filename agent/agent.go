@@ -461,6 +461,9 @@ func Cleanup() {
 	config.executorMu.RUnlock()
 
 	for modelType, executor := range snapshot {
+		if isPersistentModel(executor.ModelID) {
+			continue
+		}
 		if executor.Process != nil {
 			log.Printf("Shutting down managed executor for %s (%s)...", modelType, executor.ModelID)
 			if err := executor.Process.Kill(); err != nil {
@@ -476,7 +479,9 @@ func Cleanup() {
 	}
 
 	for _, e := range orphans {
-		stopManagedExecutor(e)
+		if !isPersistentModel(e.ModelID) {
+			stopManagedExecutor(e)
+		}
 	}
 	if len(orphans) > 0 {
 		log.Printf("Reaped %d orphaned executor(s) at shutdown", len(orphans))

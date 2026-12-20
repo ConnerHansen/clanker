@@ -45,12 +45,10 @@ func EnsureExecutorForRun(ctx context.Context, rt *AgentRuntime, channel chan an
 	if err != nil {
 		return "", nil, err
 	}
-	// The interactive (main) conversation's executor is persistent: finishing a
-	// chat turn releases the handle but keeps the server warm for the next
-	// prompt (the executor carries the Persistent mark, see
-	// releaseExecutorOwnership). Subagent and background runs keep the
-	// teardown-at-zero behavior.
-	rt.ExecutorHandle = &executorAcquisition{Slot: joinedSlot, Owner: owner}
+	modelCfg := GetAppConfig().GetModelByID(modelIDForRun(rt))
+	if modelCfg == nil || !modelCfg.Persistent {
+		rt.ExecutorHandle = &executorAcquisition{Slot: joinedSlot, Owner: owner}
+	}
 	log.Printf("Run %s (model %s) using executor slot %q", rt.ID, modelIDForRun(rt), joinedSlot)
 	return url, headers, nil
 }
