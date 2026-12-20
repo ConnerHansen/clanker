@@ -53,6 +53,22 @@ func ensureExecutor(ctx context.Context, modelID string, slot string, owner stri
 	if modelCfg == nil {
 		return "", nil, "", fmt.Errorf("model %q not found in config", modelID)
 	}
+	if modelCfg.Persistent {
+		var evicted *ActiveExecutor
+		config.executorMu.Lock()
+		if active, exists := config.ActiveExecutors[slot]; exists && active.ModelID != modelID {
+			evicted = active
+			removeAliases(active, slot)
+			delete(config.ActiveExecutors, slot)
+		}
+		config.executorMu.Unlock()
+		if evicted != nil {
+			stopManagedExecutor(evicted)
+			sendConsole(respChan, fmt.Sprintf("Stopping active executor of type %q (model %q)", slot, evicted.ModelID))
+		}
+		url, headers, err := ensurePersistentExecutor(ctx, modelCfg, respChan)
+		return url, headers, slot, err
+	}
 
 	var pending *pendingLaunch
 	var evicted string // model ID of the occupant replaced this pass
@@ -99,17 +115,17 @@ func ensureExecutor(ctx context.Context, modelID string, slot string, owner stri
 			evicted = active.ModelID
 
 			if len(active.Owners) > 0 && active.RefCount > 0 {
-			// A live run still streams from this executor: orphan it instead of
-			// killing it. Its slot entry goes away but the instance lives in
-			// OrphanedExecutors until its last owner's release reaps it.
+				// A live run still streams from this executor: orphan it instead of
+				// killing it. Its slot entry goes away but the instance lives in
+				// OrphanedExecutors until its last owner's release reaps it.
 				log.Printf("Executor %q (model %s) still has %d live owner(s); orphaning from slot %q instead of killing", active.ModelID, active.ModelID, active.RefCount, slot)
 				config.OrphanedExecutors[active] = true
-		} else {
-			// No owners left (a warm persistent chat server): stop it on switch.
-			stopManagedExecutor(active)
+			} else {
+				// No owners left (a warm persistent chat server): stop it on switch.
+				stopManagedExecutor(active)
 			}
-		removeAliases(active, slot)
-		delete(config.ActiveExecutors, slot)
+			removeAliases(active, slot)
+			delete(config.ActiveExecutors, slot)
 		}
 
 		// Claim single-flight launch: while in StartingExecutors, other non-isolated
@@ -400,6 +416,9 @@ func removeAliases(active *ActiveExecutor, slots ...string) {
 // stopManagedExecutor tears down a managed executor's process tree or container;
 // unmanaged models and missing handles are no-ops.
 func stopManagedExecutor(active *ActiveExecutor) {
+	if isPersistentModel(active.ModelID) {
+		return
+	}
 	if active.Process != nil {
 		p := active.Process
 		log.Printf("Stopping managed executor %q: killing process group %d", active.ModelID, p.Pid)
@@ -512,6 +531,10 @@ func releaseExecutor(modelType string) {
 		return
 	}
 
+	if isPersistentModel(active.ModelID) {
+		config.executorMu.Unlock()
+		return
+	}
 	stillOwned := active.RefCount > 0 && len(active.Owners) > 0
 	delete(config.ActiveExecutors, modelType)
 	config.executorMu.Unlock()
@@ -701,6 +724,7 @@ func (r *outputRing) tailLines() []string {
 type pendingLaunch struct {
 	modelID string
 	done    chan struct{}
+	err     error
 }
 
 func settlePending(modelID string, p *pendingLaunch) {
